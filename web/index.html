@@ -87,8 +87,8 @@ select{width:135px;appearance:none;padding-right:20px;background:var(--field) ur
 <div id="win">
  <div class="bar menu" id="menu">
   <div><span><u>F</u>ile</span><div class="drop">
-   <div data-act="open">Open video...<i>Ctrl+O</i></div>
-   <div data-act="export" id="mExport">Export video...<i>Ctrl+E</i></div>
+   <div data-act="open">Open...<i>Ctrl+O</i></div>
+   <div data-act="export" id="mExport">Export...<i>Ctrl+E</i></div>
    <hr><div data-act="repo">Download the Windows app</div>
   </div></div>
   <div><span><u>V</u>iew</span><div class="drop">
@@ -100,7 +100,7 @@ select{width:135px;appearance:none;padding-right:20px;background:var(--field) ur
   </div></div>
  </div>
  <div class="bar tools">
-  <div class="tool" data-act="open"><svg width="20" height="20"><rect x="2" y="4" width="7" height="4" fill="#e8b423"/><rect x="2.5" y="6.5" width="15" height="10" fill="#f2c640" stroke="#b07d10"/></svg>Open video</div>
+  <div class="tool" data-act="open"><svg width="20" height="20"><rect x="2" y="4" width="7" height="4" fill="#e8b423"/><rect x="2.5" y="6.5" width="15" height="10" fill="#f2c640" stroke="#b07d10"/></svg>Open</div>
   <div class="sep"></div>
   <div class="tool" data-act="pause" id="tPause"><svg width="20" height="20" id="pauseIcon"><rect x="4" y="3" width="4" height="14" fill="#3aa82a" stroke="#16650c"/><rect x="11" y="3" width="4" height="14" fill="#3aa82a" stroke="#16650c"/></svg><span>Pause</span></div>
   <div class="tool" data-act="reset"><svg width="20" height="20"><path d="M5 7a6 6 0 1 1 0 6" stroke="#4a8cff" stroke-width="2.6" fill="none"/><path d="M1 7l7-1-4 6z" fill="#4a8cff"/></svg>Reset settings</div>
@@ -112,9 +112,9 @@ select{width:135px;appearance:none;padding-right:20px;background:var(--field) ur
    <fieldset class="pv"><legend>Preview</legend>
     <div class="term" id="term">
      <div class="ln t"><span id="cmd">C:\&gt; ascii<span id="cur">_</span></span></div>
-     <div class="screen"><canvas id="out"></canvas><div class="empty" id="empty">No video loaded.
+     <div class="screen"><canvas id="out"></canvas><div class="empty" id="empty">Nothing open.
 
-Drop a video here, or use File &gt; Open video.
+Drop a video or an image here, or use File &gt; Open.
 Nothing is uploaded: everything runs in your browser.</div></div>
      <div class="ln b"><span id="stl">[ READY ]</span><span id="str"></span></div>
     </div>
@@ -159,9 +159,9 @@ Nothing is uploaded: everything runs in your browser.</div></div>
    </fieldset>
   </div>
  </div>
- <div class="status"><div class="msg"><span id="msg">Ready</span><div class="prog" id="prog"><i></i></div></div><div id="f1">No video</div><div id="f2" class="hide"></div><div id="f3" class="hide"></div></div>
+ <div class="status"><div class="msg"><span id="msg">Ready</span><div class="prog" id="prog"><i></i></div></div><div id="f1">Nothing open</div><div id="f2" class="hide"></div><div id="f3" class="hide"></div></div>
 </div>
-<input type="file" id="file" accept="video/*" hidden>
+<input type="file" id="file" accept="video/*,image/*" hidden>
 <video id="vid" playsinline muted hidden></video>
 <script>
 "use strict";
@@ -172,7 +172,9 @@ const STYLE_NAMES=["vivid","original","matrix","bw","custom"];
 const DEFAULTS={cols:240,style:0,glow:true,bg:0,bgc:"#2a0050",tol:60,paint:false,paintc:"#ff1a1a",chars:DEF,dark:"#003b2f",bright:"#00ffd0",keep:false};
 let S={...DEFAULTS};
 const vid=$("vid"),out=$("out"),octx=out.getContext("2d");
-let loaded=false,name="",paused=false,limit=Infinity,exporting=null;
+let loaded=false,name="",paused=false,limit=Infinity,exporting=null,isImage=false,dirty=false;
+const pic=new Image();
+const srcEl=()=>isImage?pic:vid,srcW=()=>isImage?pic.naturalWidth:vid.videoWidth,srcH=()=>isImage?pic.naturalHeight:vid.videoHeight;
 
 // ---------- glyphs ----------
 const glyphCache={};
@@ -199,11 +201,11 @@ function colsFor(c,w,h){return w>=h?c:Math.max(20,Math.floor(c*.75)&~1)}
 function rowsFor(c,w,h){return Math.max(2,Math.round(c*h/w*CW/CH)&~1)}
 function hexRgb(h){const n=parseInt(h.slice(1),16);return[n>>16&255,n>>8&255,n&255]}
 function render(){
-  const fw=vid.videoWidth,fh=vid.videoHeight;if(!fw)return;
+  const fw=srcW(),fh=srcH();if(!fw)return;
   const cols=colsFor(S.cols,fw,fh),rows=rowsFor(cols,fw,fh),n=cols*rows;
   if(sample.width!==cols||sample.height!==rows){sample.width=cols;sample.height=rows}
   sctx.imageSmoothingEnabled=true;sctx.imageSmoothingQuality="high";
-  sctx.drawImage(vid,0,0,cols,rows);
+  sctx.drawImage(srcEl(),0,0,cols,rows);
   const px=sctx.getImageData(0,0,cols,rows).data;
   const W=cols*CW,H=rows*CH;
   if(out.width!==W||out.height!==H||!img){out.width=W;out.height=H;img=octx.createImageData(W,H);buf=new Uint32Array(img.data.buffer)}
@@ -253,7 +255,8 @@ function render(){
 
 // ---------- playback ----------
 function loop(){
-  if(loaded){
+  if(loaded&&isImage){if(dirty){dirty=false;render();tick()}}
+  else if(loaded){
     // loop at the chosen length, unless the user jumped past it on purpose
     const t=vid.currentTime;
     if(!exporting&&!vid.paused&&lastT<limit&&t>=limit){vid.currentTime=0}
@@ -267,6 +270,7 @@ requestAnimationFrame(loop);
 function fmt(s){s=Math.max(0,s|0);return s>=3600?`${s/3600|0}:${String((s/60|0)%60).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`:`${s/60|0}:${String(s%60).padStart(2,"0")}`}
 let seeking=false,lastT=0,scrubAt=0;
 function tick(){
+  if(isImage){const c=colsFor(S.cols,srcW(),srcH());$("stl").textContent="[ IMAGE ] "+srcW()+"x"+srcH();$("str").textContent=c+"x"+rowsFor(c,srcW(),srcH())+" chars";return}
   const d=vid.duration||0,t=vid.currentTime;
   if(!seeking&&d)$("seek").value=Math.round(t/d*1000);
   $("tNow").textContent=fmt(seeking?$("seek").value/1000*d:t);
@@ -279,7 +283,7 @@ seekEl.addEventListener("input",()=>{seeking=true;const now=performance.now();if
 seekEl.addEventListener("change",()=>{seeking=false;if(vid.duration)vid.currentTime=lastT=seekEl.value/1000*vid.duration});
 
 function setPaused(p){
-  if(!loaded||exporting)return;paused=p;
+  if(!loaded||exporting||isImage)return;paused=p;
   if(p)vid.pause();else vid.play();
   $("tPause").querySelector("span").textContent=p?"Play":"Pause";
   $("mPause").firstChild.textContent=p?"Play":"Pause";
@@ -289,10 +293,11 @@ function setPaused(p){
 function load(file){
   if(!file)return;if(exporting){status("Wait for the export to finish.");return}
   status("Opening "+file.name+"...");
+  if(file.type.startsWith("image/")){loadImage(file);return}
   if(vid.src)URL.revokeObjectURL(vid.src);
   vid.src=URL.createObjectURL(file);vid.loop=false;
   vid.onloadedmetadata=()=>{
-    loaded=true;name=file.name;key=null;applyDefaults();
+    loaded=true;isImage=false;name=file.name;key=null;applyDefaults();setMode();
     $("out").style.display="block";$("empty").style.display="none";
     document.title="ASCII - "+name;
     const d=vid.duration;$("seek").disabled=!isFinite(d);$("tEnd").textContent=isFinite(d)?fmt(d):"--:--";
@@ -302,6 +307,26 @@ function load(file){
     paused=false;setPaused(false);status("Ready");
   };
   vid.onerror=()=>{status("Ready");alert("This video can't be opened in this browser.")};
+}
+function loadImage(file){
+  vid.pause();
+  if(pic.src)URL.revokeObjectURL(pic.src);
+  pic.onload=()=>{
+    loaded=true;isImage=true;name=file.name;key=null;applyDefaults();setMode();
+    $("out").style.display="block";$("empty").style.display="none";document.title="ASCII - "+name;
+    $("seek").disabled=true;$("seek").value=0;$("tNow").textContent="0:00";$("tEnd").textContent="--:--";
+    $("f1").textContent=pic.naturalWidth+"x"+pic.naturalHeight;$("f2").textContent="Image";$("f2").classList.remove("hide");
+    dirty=true;status("Ready");
+  };
+  pic.onerror=()=>{status("Ready");alert("This image can't be opened in this browser.")};
+  pic.src=URL.createObjectURL(file);
+}
+// images export PNG and have no length, audio or pause
+function setMode(){
+  const k=isImage?"PNG":"video";
+  $("len").disabled=$("audio").disabled=isImage;
+  $("tPause").style.opacity=isImage?.4:1;
+  $("exportB").querySelector("span").textContent="Export "+k+"...";$("tExport").textContent="Export "+k;$("mExport").firstChild.textContent="Export "+k+"...";
 }
 function fillLengths(d){
   const sel=$("len");sel.innerHTML="";
@@ -340,6 +365,7 @@ function syncUi(){
     if(S.bg===1)c+=" --bg remove";if(S.bg===2)c+=" --bg "+S.bgc;if(S.paint)c+=" --paint "+S.paintc;if(!S.glow)c+=" --no-glow"}
   $("cmd").firstChild.textContent="C:\\> "+c;
   if(paused&&loaded)render();
+  dirty=true;
 }
 for(const id of ["cols","glow","bg0","bg1","bg2","tol","paint","keep"])$(id).addEventListener("input",read);
 for(const id of ["bgc","paintc","dark","bright"])$(id).addEventListener("input",read);   // live while picking
@@ -356,7 +382,8 @@ function pickType(){
 }
 function startExport(){
   if(exporting){exporting.cancel=true;exporting.rec.stop();return}
-  if(!loaded){status("Open a video first.");return}
+  if(!loaded){status("Open a video or an image first.");return}
+  if(isImage){render();out.toBlob(b=>{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name.replace(/\.[^.]+$/,"")+"_ascii.png";document.body.appendChild(a);a.click();a.remove();status("Saved "+a.download+" ("+out.width+"x"+out.height+")")},"image/png");return}
   const type=pickType();if(!type){alert("This browser can't record video. Try Chrome, Edge or Firefox.");return}
   const stream=out.captureStream(30);
   if($("audio").checked){
@@ -402,7 +429,7 @@ const acts={
   open:()=>$("file").click(),export:startExport,pause:()=>setPaused(!paused),
   reset:()=>{applyDefaults();key=null},
   repo:()=>window.open("https://github.com/ferrnd/ascii-video-studio/releases/latest","_blank"),
-  about:()=>alert("ASCII (web)\n\nTurns videos into colored ASCII art right in your browser. Nothing is uploaded.\n\nWindows and Linux app: https://github.com/ferrnd/ascii-video-studio")
+  about:()=>alert("ASCII (web)\n\nTurns videos and images into colored ASCII art right in your browser. Nothing is uploaded.\n\nWindows and Linux app: https://github.com/ferrnd/ascii-video-studio")
 };
 document.addEventListener("click",e=>{
   const m=e.target.closest("#menu>div");
