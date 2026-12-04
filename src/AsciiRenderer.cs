@@ -52,7 +52,7 @@ namespace AsciiVideoStudio
             var glyphs = new byte[Chars.Length][];
             using (var bmp = new Bitmap(CellW, CellH, PixelFormat.Format32bppRgb))
             using (var g = Graphics.FromImage(bmp))
-            using (var font = new Font("Consolas", CellH - 1, GraphicsUnit.Pixel))
+            using (var font = MonoFont(CellH - 1))
             {
                 g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
                 for (int i = 0; i < Chars.Length; i++)
@@ -67,6 +67,15 @@ namespace AsciiVideoStudio
                 }
             }
             return glyphs;
+        }
+
+        // Consolas on Windows; elsewhere the system's monospace font (DejaVu Sans Mono on most Linux)
+        static Font MonoFont(float size)
+        {
+            var font = new Font("Consolas", size, GraphicsUnit.Pixel);
+            if (font.Name == "Consolas") return font;
+            font.Dispose();
+            return new Font(FontFamily.GenericMonospace, size, GraphicsUnit.Pixel);
         }
 
         void Resize(int cols, int rows, int frameW)
