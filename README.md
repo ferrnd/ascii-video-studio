@@ -12,7 +12,7 @@
 - **Columns**: how many characters wide the picture is (60–320).
 - **Style**: vivid color, original color, Matrix green, black & white, or **Custom** (your own characters and a two-color ink), with an optional glow behind the letters.
 - **Seek bar**: jump anywhere in the video.
-- A Windows XP look with a terminal-style preview, drawn by the app itself so it looks the same everywhere.
+- A black Windows XP look with a terminal-style preview, drawn by the app itself so it looks the same everywhere.
 - **Background**: keep it, remove it, or replace it with a solid color. This works on plain backgrounds; the background color is detected from the video borders.
 - **Recolor subject**: paint the subject any color while keeping its light and shadow.
 - **Duration**: 10 s, 30 s, 1 min, 2 min, 5 min, 10 min, or the whole video.
