@@ -32,6 +32,21 @@ namespace AsciiVideoStudio
         public Color BrightInk = Color.FromArgb(0, 255, 208);
         public bool KeepColors;
 
+        // playback speed in percent (100 = normal); applies to the preview and to exports
+        public int SpeedPercent = 100;
+        public double Speed { get { return SpeedPercent / 100.0; } }
+
+        // frame rate of an export at this speed; above 60 fps only every `step`-th frame is kept
+        public void SpeedFps(int fpsNum, int fpsDen, out int num, out int den, out int step)
+        {
+            step = Math.Max(1, (int)Math.Ceiling(fpsNum * Speed / fpsDen / 60.0 - 1e-9));
+            long n = (long)fpsNum * SpeedPercent, d = (long)fpsDen * 100 * step;
+            long a = n, b = d; while (b != 0) { long c = a % b; a = b; b = c; }
+            n /= a; d /= a;
+            while (n > int.MaxValue || d > int.MaxValue) { n /= 2; d /= 2; }
+            num = (int)n; den = (int)d;
+        }
+
         public RenderSettings Clone() { return (RenderSettings)MemberwiseClone(); }
     }
 

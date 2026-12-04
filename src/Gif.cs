@@ -261,10 +261,10 @@ namespace AsciiVideoStudio
                         double t = ts / 1e7;
                         if (t >= end) break;
                         if (gifSource == null && t + 1e-6 < nextAt) continue;
-                        nextAt = t + 1 / MaxFps;
+                        nextAt = t + s.Speed / MaxFps;   // at most MaxFps in the exported time
                         ascii.Render(r.Frame, r.Width, r.Height, s);
                         if (writer == null) writer = new GifWriter(path, ascii.OutWidth, ascii.OutHeight);
-                        if (pending != null) writer.WriteFrame(pending, Centis(ts - pendingTs));
+                        if (pending != null) writer.WriteFrame(pending, Centis((ts - pendingTs) / s.Speed));
                         pending = (byte[])ascii.Output.Clone();
                         pendingTs = ts;
                         if (gifSource != null) gifIndex++;
@@ -272,7 +272,7 @@ namespace AsciiVideoStudio
                         if (frames % 5 == 0) progress(t, end);
                     }
                     if (pending == null) return "Export failed: nothing to export.";
-                    int last = gifSource != null ? gifSource.Delay(gifIndex - 1) : Centis((long)(1e7 / Math.Min(MaxFps, r.Fps)));
+                    int last = gifSource != null ? Math.Max(2, (int)Math.Round(gifSource.Delay(gifIndex - 1) / s.Speed)) : Centis(1e7 / Math.Min(MaxFps, r.Fps * s.Speed));
                     writer.WriteFrame(pending, last);
                 }
                 finally { if (writer != null) writer.Dispose(); }
@@ -280,7 +280,7 @@ namespace AsciiVideoStudio
             }
         }
 
-        static int Centis(long ticks) { return Math.Max(2, (int)Math.Round(ticks / 100000.0)); }
+        static int Centis(double ticks) { return Math.Max(2, (int)Math.Round(ticks / 100000.0)); }
         static void TryDelete(string path) { try { File.Delete(path); } catch (Exception) { } }
     }
 }

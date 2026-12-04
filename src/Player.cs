@@ -47,7 +47,12 @@ namespace AsciiVideoStudio
             if (error != null) throw error;
         }
 
-        public void Update(RenderSettings s) { settings = s.Clone(); dirty = true; }
+        public void Update(RenderSettings s)
+        {
+            if (s.SpeedPercent != settings.SpeedPercent) resync = true;   // restart the clock at the new speed
+            settings = s.Clone(); dirty = true;
+        }
+        volatile bool resync;
         public bool Paused { get { return paused; } set { paused = value; dirty = true; } }
         public double Limit { set { Interlocked.Exchange(ref limit, value); } }
 
@@ -68,6 +73,8 @@ namespace AsciiVideoStudio
             while (!stopping)
             {
                 if (paused && !dirty) { Thread.Sleep(15); startTs = -1; continue; }
+                if (resync) { resync = false; startTs = -1; }
+                double speed = settings.Speed;
                 double seek = Interlocked.Exchange(ref seekTo, -1);
                 if (seek >= 0) { Reader.Seek(seek); startTs = -1; hasFrame = false; skipped = 0; pastLimit = seek >= Interlocked.CompareExchange(ref limit, 0, 0); }
 
@@ -85,8 +92,8 @@ namespace AsciiVideoStudio
                     hasFrame = true;
                     Position = (float)(ts / 1e7);
                     if (startTs < 0) { startTs = ts; clock.Restart(); }
-                    long due = ts - startTs, now = clock.Elapsed.Ticks;
-                    if (now > due + frameTicks && skipped < 4 && !dirty) { skipped++; continue; }   // late: skip
+                    long due = (long)((ts - startTs) / speed), now = clock.Elapsed.Ticks;
+                    if (now > due + frameTicks / speed && skipped < 8 && !dirty) { skipped++; continue; }   // late: skip
                     skipped = 0;
                     long wait = (due - now) / 10000;
                     if (wait > 0) Thread.Sleep((int)Math.Min(wait, 200));

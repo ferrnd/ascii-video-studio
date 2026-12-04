@@ -253,6 +253,16 @@ namespace AsciiVideoStudio
 
     static class FFmpegExport
     {
+        // atempo takes 0.5 to 2, so other speeds are chained
+        static string Atempo(double speed)
+        {
+            var parts = new System.Collections.Generic.List<string>();
+            while (speed > 2) { parts.Add("atempo=2"); speed /= 2; }
+            while (speed < 0.5) { parts.Add("atempo=0.5"); speed /= 0.5; }
+            parts.Add("atempo=" + speed.ToString("0.####", CultureInfo.InvariantCulture));
+            return string.Join(",", parts.ToArray());
+        }
+
         public static string Run(string source, string path, RenderSettings s, double limit, bool withAudio,
                                  Action<double, double> progress, CancellationToken token)
         {
@@ -266,11 +276,17 @@ namespace AsciiVideoStudio
                 bool audio = withAudio && r.HasAudio;
 
                 var inv = CultureInfo.InvariantCulture;
+                int fpsNum, fpsDen, step, seen = 0;
+                s.SpeedFps(r.FpsNum, r.FpsDen, out fpsNum, out fpsDen, out step);
                 string args = string.Format(inv, "-hide_banner -nostdin -y -f rawvideo -pix_fmt bgra -s {0}x{1} -framerate {2}/{3} -i -",
-                                            w, h, r.FpsNum, r.FpsDen);
-                if (audio) args += " -i " + FFmpeg.Quote(source) + " -map 0:v:0 -map 1:a:0 -c:a aac -b:a 192k -shortest";
+                                            w, h, fpsNum, fpsDen);
+                if (audio)
+                {
+                    args += string.Format(inv, " -t {0:0.###}", end < double.MaxValue ? end : 1e7) + " -i " + FFmpeg.Quote(source) + " -map 0:v:0 -map 1:a:0 -c:a aac -b:a 192k -shortest";
+                    if (s.SpeedPercent != 100) args += " -filter:a " + Atempo(s.Speed);
+                }
                 else args += " -map 0:v:0";
-                if (end < double.MaxValue) args += string.Format(inv, " -t {0:0.###}", end);
+                if (end < double.MaxValue) args += string.Format(inv, " -t {0:0.###}", end / s.Speed);
                 args += " " + FFmpeg.VideoEncoderArgs(Math.Max(4000000, w * h * 6)) + " -pix_fmt yuv420p -movflags +faststart " + FFmpeg.Quote(path);
 
                 var log = new FFmpeg.Log();
@@ -285,6 +301,7 @@ namespace AsciiVideoStudio
                     {
                         if (token.IsCancellationRequested) { cancelled = true; break; }
                         if (ts / 1e7 >= end) break;
+                        if (seen++ % step != 0) continue;
                         ascii.Render(r.Frame, r.Width, r.Height, s);
                         input.Write(ascii.Output, 0, ascii.Output.Length);
                         index++;

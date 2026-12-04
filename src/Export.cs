@@ -16,6 +16,8 @@ namespace AsciiVideoStudio
         public static string Run(string source, string path, RenderSettings s, double limit, bool withAudio,
                                  Action<double, double> progress, CancellationToken token)
         {
+            bool audioDropped = withAudio && s.SpeedPercent != 100;
+            withAudio = withAudio && !audioDropped;   // Media Foundation can't change the audio speed
             using (var r = new VideoReader(source, MainForm.DecodeWidth, withAudio))
             {
                 var ascii = new AsciiRenderer();
@@ -26,17 +28,19 @@ namespace AsciiVideoStudio
                 int index = 0;
                 bool cancelled = false;
                 IMFMediaType audio = r.HasAudio ? r.AudioType : null;
+                int fpsNum, fpsDen, step, seen = 0;
+                s.SpeedFps(r.FpsNum, r.FpsDen, out fpsNum, out fpsDen, out step);
 
                 // The H.264 encoder of Windows 7 stops at 1920x1088: if the full size is refused,
                 // encode a scaled-down copy that fits.
                 Mp4Writer writer;
                 Scaler scaler = null;
-                try { writer = new Mp4Writer(path, w, h, r.FpsNum, r.FpsDen, audio); }
+                try { writer = new Mp4Writer(path, w, h, fpsNum, fpsDen, audio); }
                 catch (COMException)
                 {
                     TryDelete(path);
                     scaler = new Scaler(w, h, 1920, 1088);
-                    writer = new Mp4Writer(path, scaler.Width, scaler.Height, r.FpsNum, r.FpsDen, audio);
+                    writer = new Mp4Writer(path, scaler.Width, scaler.Height, fpsNum, fpsDen, audio);
                 }
 
                 using (writer)
@@ -54,6 +58,7 @@ namespace AsciiVideoStudio
                             continue;
                         }
                         if (ts / 1e7 >= end) break;
+                        if (seen++ % step != 0) continue;
                         ascii.Render(r.Frame, r.Width, r.Height, s);
                         writer.WriteFrame(scaler == null ? ascii.Output : scaler.Scale(ascii), index++);
                         if (index % 10 == 0) progress(ts / 1e7, end);
@@ -61,7 +66,7 @@ namespace AsciiVideoStudio
                     writer.Finish();
                 }
                 if (cancelled) { TryDelete(path); return "Export cancelled."; }
-                string note = withAudio && !r.HasAudio ? " (the video has no audio)" : "";
+                string note = audioDropped ? " (no audio at this speed)" : withAudio && !r.HasAudio ? " (the video has no audio)" : "";
                 if (scaler != null) { w = scaler.Width; h = scaler.Height; }
                 return string.Format("Saved {0} - {1} frames, {2}x{3}{4}", Path.GetFileName(path), index, w, h, note);
             }
