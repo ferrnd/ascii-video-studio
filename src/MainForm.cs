@@ -10,7 +10,7 @@ namespace AsciiVideoStudio
 {
     sealed class MainForm : Form
     {
-        const int DecodeWidth = 960;   // frames are decoded at this width; plenty for 320 columns
+        public const int DecodeWidth = 960;   // frames are decoded at this width; plenty for 320 columns
         static readonly int[] Durations = { 10, 30, 60, 120, 300, 600 };
 
         // controls
@@ -41,7 +41,7 @@ namespace AsciiVideoStudio
         public MainForm()
         {
             Text = "ASCII Video Studio";
-            Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }   // not available everywhere (Mono)
             BackColor = Color.FromArgb(17, 17, 17);
             ForeColor = Color.Gainsboro;
             ClientSize = new Size(1280, 800);
@@ -231,10 +231,14 @@ namespace AsciiVideoStudio
             exportButton.Text = "Cancel export";
             openButton.Enabled = false;
 
+            var playing = player.Reader;
+            Action<double, double> progress = (done, end) =>
+                BeginInvoke((Action)(() => SetStatus(string.Format("Exporting… {0:0.0} / {1:0.0} s", done, end))));
+
             new Thread(() =>
             {
                 string result;
-                try { result = Export(source, path, s, limit, withAudio, token); }
+                try { result = Media.Export(playing, source, path, s, limit, withAudio, progress, token); }
                 catch (Exception ex) { result = "Export failed: " + ex.Message; }
                 BeginInvoke((Action)(() =>
                 {
@@ -243,52 +247,8 @@ namespace AsciiVideoStudio
                     openButton.Enabled = true;
                     SetStatus(result);
                 }));
-            }) { IsBackground = true }.Start();
+            }) { IsBackground = true }.Start();   // MTA by default, as Media Foundation needs
         }
-
-        string Export(string source, string path, RenderSettings s, double limit, bool withAudio, CancellationToken token)
-        {
-            using (var r = new VideoReader(source, DecodeWidth, withAudio))
-            {
-                var ascii = new AsciiRenderer();
-                int cols = AsciiRenderer.ColumnsFor(s.Columns, r.Width, r.Height);
-                int rows = AsciiRenderer.RowsFor(cols, r.Width, r.Height);
-                int w = cols * AsciiRenderer.CellW, h = rows * AsciiRenderer.CellH;
-                double end = Math.Min(limit, r.Duration > 0 ? r.Duration : limit);
-                int index = 0;
-                bool cancelled = false;
-
-                using (var writer = new Mp4Writer(path, w, h, r.FpsNum, r.FpsDen, r.HasAudio ? r.AudioType : null))
-                {
-                    while (true)
-                    {
-                        if (token.IsCancellationRequested) { cancelled = true; break; }
-                        bool isVideo; long ts; IMFSample audioSample;
-                        if (!r.ReadAny(out isVideo, out ts, out audioSample)) break;
-                        if (!isVideo)
-                        {
-                            if (ts / 1e7 < end) writer.WriteAudio(audioSample, ts);
-                            MF.Release(audioSample);
-                            continue;
-                        }
-                        if (ts / 1e7 >= end) break;
-                        ascii.Render(r.Frame, r.Width, r.Height, s);
-                        writer.WriteFrame(ascii.Output, index++);
-                        if (index % 10 == 0)
-                        {
-                            double done = ts / 1e7;
-                            BeginInvoke((Action)(() => SetStatus(string.Format("Exporting… {0:0.0} / {1:0.0} s", done, end))));
-                        }
-                    }
-                    writer.Finish();
-                }
-                if (cancelled) { TryDelete(path); return "Export cancelled."; }
-                string note = withAudio && !r.HasAudio ? " (the video has no audio)" : "";
-                return string.Format("Saved {0} — {1} frames, {2}×{3}{4}", Path.GetFileName(path), index, w, h, note);
-            }
-        }
-
-        static void TryDelete(string path) { try { File.Delete(path); } catch { } }
 
         void SetStatus(string text) { status.Text = text; }
 
