@@ -12,7 +12,7 @@ namespace AsciiVideoStudio
 {
     sealed class Player : IDisposable
     {
-        public VideoReader Reader;   // created and used only on the player thread (COM objects stay there)
+        public IVideoSource Reader;   // created and used only on the player thread (COM objects stay there)
         public readonly object Gate = new object();   // guards Image while it is drawn
         public Bitmap Image;
         public event Action FrameReady;               // raised on the player thread
@@ -31,7 +31,7 @@ namespace AsciiVideoStudio
             var opened = new ManualResetEvent(false);
             thread = new Thread(() =>
             {
-                try { Reader = new VideoReader(path, decodeWidth, false); }
+                try { Reader = Media.Open(path, decodeWidth); }
                 catch (Exception ex) { error = ex; }
                 opened.Set();
                 if (error == null) Run();
