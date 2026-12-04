@@ -4,7 +4,7 @@
 
 ![The app playing a video as ASCII](docs/screenshot.jpg)
 
-![ASCII output: red hands with the background removed, a vivid eye, binary characters and Matrix green](docs/preview.jpg)
+![ASCII output: red hands with the background removed, a vivid eye, binary characters and Matrix green](docs/styles.jpg)
 
 ## What it does
 
