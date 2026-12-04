@@ -32,7 +32,7 @@ namespace AsciiVideoStudio
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual;
             KeyPreview = true;
-            BackColor = Color.FromArgb(32, 32, 32);
+            BackColor = Xp.Face;
             DoubleBuffered = true;
 
             boxRect = new Rectangle(Pad, Pad, BoxW, BoxH);
@@ -126,7 +126,7 @@ namespace AsciiVideoStudio
                 using (var brush = new SolidBrush(Presets[i])) g.FillRectangle(brush, r);
                 g.DrawRectangle(Pens.Gray, r);
             }
-            g.DrawRectangle(Pens.DimGray, 0, 0, ClientSize.Width - 1, ClientSize.Height - 1);
+            using (var p = new Pen(Xp.Hex(0x0831D9))) g.DrawRectangle(p, 0, 0, ClientSize.Width - 1, ClientSize.Height - 1);
         }
 
         Rectangle SwatchAt(int i)
