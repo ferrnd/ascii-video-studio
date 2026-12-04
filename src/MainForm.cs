@@ -47,6 +47,8 @@ namespace AsciiVideoStudio
         readonly Label toleranceValue = XpRow.Label("60");
         readonly XpCheck paint = new XpCheck("Paint subject");
         readonly XpButton paintColor = XpButton.ForColor();
+        readonly XpCombo speed = new XpCombo(135);
+        static readonly int[] Speeds = { 25, 50, 75, 100, 125, 150, 200, 300 };
         readonly XpCombo format = new XpCombo(135);
         readonly XpCombo length = new XpCombo(135);
         readonly XpCheck audio = new XpCheck("Include audio");
@@ -159,6 +161,7 @@ namespace AsciiVideoStudio
             subject.Add(new XpRow(paint, paintColor));
 
             var output = new XpGroup("Export");
+            output.Add(new XpRow(XpRow.Label("Speed:"), speed));
             output.Add(new XpRow(XpRow.Label("Format:"), format));
             output.Add(new XpRow(XpRow.Label("Length:"), length));
             output.Add(audio);
@@ -221,6 +224,9 @@ namespace AsciiVideoStudio
                 ReadSettings();
             };
             length.SelectedIndexChanged += (s, e) => { if (player != null) player.Limit = Limit; };
+            foreach (int sp in Speeds) speed.Items.Add(sp == 100 ? "1x (normal)" : (sp / 100.0).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "x");
+            speed.SelectedIndex = Array.IndexOf(Speeds, 100);
+            speed.SelectedIndexChanged += (s, e) => { if (!loading) ReadSettings(); };
             format.Items.Add("MP4 video"); format.Items.Add("GIF animation"); format.SelectedIndex = 0;
             format.SelectedIndexChanged += (s, e) => { audio.Enabled = player != null && !IsImage && !AsGif; SetExporting(exportCancel != null); };
             export.Click += (s, e) => ExportClicked();
@@ -275,6 +281,7 @@ namespace AsciiVideoStudio
             paint.Checked = d.Recolor;
             paintColor.Swatch = d.RecolorColor;
             audio.Checked = true;
+            speed.SelectedIndex = Array.IndexOf(Speeds, d.SpeedPercent);
             loading = false;
             foreach (Control c in side.Controls) c.Invalidate(true);
             ReadSettings();
@@ -294,6 +301,7 @@ namespace AsciiVideoStudio
             settings.Tolerance = tolerance.Value;
             settings.Recolor = paint.Checked;
             settings.RecolorColor = paintColor.Swatch;
+            settings.SpeedPercent = speed.SelectedIndex >= 0 ? Speeds[speed.SelectedIndex] : 100;
 
             columnsValue.Text = columns.Value.ToString();
             toleranceValue.Text = tolerance.Value.ToString();
@@ -320,6 +328,7 @@ namespace AsciiVideoStudio
             if (settings.Background == Background.Solid) cmd += " --bg " + Hex(settings.BackgroundColor);
             if (settings.Recolor) cmd += " --paint " + Hex(settings.RecolorColor);
             if (!settings.Glow) cmd += " --no-glow";
+            if (settings.SpeedPercent != 100) cmd += " --speed " + settings.Speed.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "x";
             terminal.Command = cmd;
             terminal.Invalidate();
         }
