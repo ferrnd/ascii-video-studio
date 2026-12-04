@@ -47,6 +47,7 @@ namespace AsciiVideoStudio
         readonly Label toleranceValue = XpRow.Label("60");
         readonly XpCheck paint = new XpCheck("Paint subject");
         readonly XpButton paintColor = XpButton.ForColor();
+        readonly XpCombo format = new XpCombo(135);
         readonly XpCombo length = new XpCombo(135);
         readonly XpCheck audio = new XpCheck("Include audio");
         readonly XpButton export = new XpButton("Export MP4...") { IsDefault = true, Height = 26, Icon = Icons.Film() };
@@ -158,6 +159,7 @@ namespace AsciiVideoStudio
             subject.Add(new XpRow(paint, paintColor));
 
             var output = new XpGroup("Export");
+            output.Add(new XpRow(XpRow.Label("Format:"), format));
             output.Add(new XpRow(XpRow.Label("Length:"), length));
             output.Add(audio);
             output.Add(export);
@@ -219,6 +221,8 @@ namespace AsciiVideoStudio
                 ReadSettings();
             };
             length.SelectedIndexChanged += (s, e) => { if (player != null) player.Limit = Limit; };
+            format.Items.Add("MP4 video"); format.Items.Add("GIF animation"); format.SelectedIndex = 0;
+            format.SelectedIndexChanged += (s, e) => { audio.Enabled = player != null && !IsImage && !AsGif; SetExporting(exportCancel != null); };
             export.Click += (s, e) => ExportClicked();
             KeyDown += (s, e) =>
             {
@@ -361,7 +365,10 @@ namespace AsciiVideoStudio
             seekRow.PerformLayout();
             bool image = IsImage;
             if (image) player.Paused = true;   // a still image only re-renders when a setting changes
-            length.Enabled = audio.Enabled = !image;
+            format.SelectedIndex = IsGif ? 1 : 0;
+            format.Enabled = !image && !IsGif;   // GIFs export as GIF only
+            length.Enabled = !image;
+            audio.Enabled = !image && !AsGif;
             toolPause.Enabled = menuPause.Enabled = !image;
             SetExporting(false);
             Text = "ASCII - " + Path.GetFileName(path);
@@ -393,6 +400,8 @@ namespace AsciiVideoStudio
         }
 
         bool IsImage { get { return player != null && player.Reader is ImageSource; } }
+        bool IsGif { get { return player != null && player.Reader is GifSource; } }
+        bool AsGif { get { return format.SelectedIndex == 1; } }
 
         void TogglePause()
         {
@@ -442,7 +451,7 @@ namespace AsciiVideoStudio
         void About()
         {
             MessageBox.Show(this, "ASCII " + typeof(MainForm).Assembly.GetName().Version.ToString(3) +
-                "\n\nTurns videos and images into colored ASCII art and exports MP4 or PNG.\nhttps://github.com/ferrnd/ascii-video-studio",
+                "\n\nTurns videos, GIFs and images into colored ASCII art and exports MP4, GIF or PNG.\nhttps://github.com/ferrnd/ascii-video-studio",
                 "About ASCII", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
@@ -464,7 +473,9 @@ namespace AsciiVideoStudio
             }
 
             string path;
-            using (var dlg = new SaveFileDialog { Filter = "MP4 video|*.mp4", FileName = Path.GetFileNameWithoutExtension(videoPath) + "_ascii.mp4" })
+            bool gif = AsGif;
+            string ext = gif ? "gif" : "mp4";
+            using (var dlg = new SaveFileDialog { Filter = gif ? "GIF animation|*.gif" : "MP4 video|*.mp4", FileName = Path.GetFileNameWithoutExtension(videoPath) + "_ascii." + ext })
             {
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
                 path = dlg.FileName;
@@ -488,7 +499,7 @@ namespace AsciiVideoStudio
             new Thread(() =>
             {
                 string result;
-                try { result = Media.Export(playing, source, path, s, limit, withAudio, progress, token); }
+                try { result = gif ? GifExport.Run(source, path, s, limit, progress, token) : Media.Export(playing, source, path, s, limit, withAudio, progress, token); }
                 catch (Exception ex) { result = "Export failed: " + ex.Message; }
                 BeginInvoke((Action)(() =>
                 {
@@ -501,7 +512,7 @@ namespace AsciiVideoStudio
 
         void SetExporting(bool on)
         {
-            string kind = IsImage ? "PNG" : "MP4";
+            string kind = IsImage ? "PNG" : AsGif ? "GIF" : "MP4";
             export.Text = on ? "Cancel export" : "Export " + kind + "...";
             menuExport.Text = on ? "Cancel &export" : "&Export " + kind + "...";
             toolExport.Text = on ? "Cancel export" : "Export " + kind;
