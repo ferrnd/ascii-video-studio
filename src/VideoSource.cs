@@ -54,6 +54,7 @@ namespace AsciiVideoStudio
         // Must be called on the thread that will read from the source (an MTA thread).
         public static IVideoSource Open(string path, int maxWidth)
         {
+            if (GifSource.IsAnimated(path)) return new GifSource(path, maxWidth);
             if (ImageSource.IsImage(path)) return new ImageSource(path, maxWidth);
             if (MediaFoundation)
             {
