@@ -20,6 +20,7 @@
 - **Recolor subject**: paint the subject any color while keeping its light and shadow.
 - **Duration**: 10 s, 30 s, 1 min, 2 min, 5 min, 10 min, or the whole video.
 - **Include audio**: choose whether the exported MP4 keeps the original sound.
+- **Speed**: 0.25x to 3x, for videos and GIFs. The preview and the export both use it. At other speeds than 1x the Windows exporter leaves the audio out; with FFmpeg and on the web the audio is sped up or slowed down too.
 - **Format**: MP4 (H.264 video, AAC audio) or GIF animation.
 
 Every new video starts from the default settings. Click the picture or press Space to pause.
