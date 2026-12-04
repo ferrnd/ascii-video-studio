@@ -137,13 +137,13 @@ namespace AsciiVideoStudio
 
             var look = new XpGroup("Style");
             look.Add(style);
+            look.Add(new XpRow(XpRow.Label("Characters:"), charsPreset));
+            look.Add(chars);
             var darkRow = look.Add(new XpRow(XpRow.Label("Dark ink:"), darkInk));
             var brightRow = look.Add(new XpRow(XpRow.Label("Bright ink:"), brightInk));
-            var charsRow = look.Add(new XpRow(XpRow.Label("Characters:"), charsPreset));
-            look.Add(chars);
             look.Add(keepColors);
             look.Add(glow);
-            customRows = new Control[] { darkRow, brightRow, charsRow, chars, keepColors };
+            customRows = new Control[] { darkRow, brightRow, keepColors };
             foreach (var n in PresetNames) charsPreset.Items.Add(n);
 
             var background = new XpGroup("Background");

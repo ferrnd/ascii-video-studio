@@ -26,7 +26,7 @@ namespace AsciiVideoStudio
         public bool Recolor;
         public Color RecolorColor = Color.FromArgb(255, 26, 26);
 
-        // Custom style: the characters (darkest first) and a two-color ink ramp
+        // the characters, darkest first (every style); Custom also has a two-color ink ramp
         public string Characters = AsciiRenderer.DefaultChars;
         public Color DarkInk = Color.FromArgb(0, 59, 47);
         public Color BrightInk = Color.FromArgb(0, 255, 208);
@@ -189,7 +189,7 @@ namespace AsciiVideoStudio
             // 4. draw every cell
             int bgR = s.BackgroundColor.R, bgG = s.BackgroundColor.G, bgB = s.BackgroundColor.B;
             int tR = s.RecolorColor.R, tG = s.RecolorColor.G, tB = s.RecolorColor.B;
-            string chars = s.Style == Style.Custom && !string.IsNullOrEmpty(s.Characters) ? s.Characters : DefaultChars;
+            string chars = !string.IsNullOrEmpty(s.Characters) ? s.Characters : DefaultChars;
             if (chars.Length == 1) chars = " " + chars;
             byte[][] glyphs = GlyphsFor(chars);
             int last = chars.Length - 1;
