@@ -82,7 +82,7 @@ namespace AsciiVideoStudio
         {
             base.OnPaint(e);
             if (!custom) return;
-            using (var p = new Pen(TitleBar.Active ? Xp.Hex(0x0019CF) : Xp.Hex(0x5A7EDC)))
+            using (var p = new Pen(TitleBar.Active ? Xp.Hex(0x000000) : Xp.Hex(0x4A4A4A)))
                 e.Graphics.DrawRectangle(p, 0, 0, Width - 1, Height - 1);
         }
 
@@ -172,15 +172,15 @@ namespace AsciiVideoStudio
             var g = e.Graphics;
             var r = ClientRectangle;
             if (Active)
-                Xp.Vertical(g, r, new[] { Xp.Hex(0x3D95FF), Xp.Hex(0x0A62F0), Xp.Hex(0x0055EA), Xp.Hex(0x0058EE), Xp.Hex(0x0047D0) }, new[] { 0f, .1f, .45f, .88f, 1f });
+                Xp.Vertical(g, r, new[] { Xp.Hex(0x6A6A6A), Xp.Hex(0x3A3A3A), Xp.Hex(0x1A1A1A), Xp.Hex(0x0A0A0A), Xp.Hex(0x000000) }, new[] { 0f, .1f, .45f, .88f, 1f });
             else
-                Xp.Vertical(g, r, new[] { Xp.Hex(0xB4CBF6), Xp.Hex(0x8FADEC), Xp.Hex(0x7A9AE6), Xp.Hex(0x7E9EE9), Xp.Hex(0x6E8EDD) }, new[] { 0f, .1f, .45f, .88f, 1f });
+                Xp.Vertical(g, r, new[] { Xp.Hex(0x5A5A5A), Xp.Hex(0x444444), Xp.Hex(0x383838), Xp.Hex(0x333333), Xp.Hex(0x2A2A2A) }, new[] { 0f, .1f, .45f, .88f, 1f });
 
             g.DrawImage(AppIcon, 7, (Height - 16) / 2, 16, 16);
             var textRect = new Rectangle(28, 0, Width - 28 - 80, Height);
             var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
-            if (Active) TextRenderer.DrawText(g, form.Text, Xp.Title, new Rectangle(textRect.X + 1, textRect.Y + 1, textRect.Width, textRect.Height), Xp.Hex(0x0A1883), flags);
-            TextRenderer.DrawText(g, form.Text, Xp.Title, textRect, Active ? Color.White : Xp.Hex(0xD8E4F8), flags);
+            if (Active) TextRenderer.DrawText(g, form.Text, Xp.Title, new Rectangle(textRect.X + 1, textRect.Y + 1, textRect.Width, textRect.Height), Xp.Hex(0x000000), flags);
+            TextRenderer.DrawText(g, form.Text, Xp.Title, textRect, Active ? Color.White : Xp.Hex(0x9A9A9A), flags);
 
             for (int i = 0; i < 3; i++) DrawButton(g, i);
         }
@@ -191,8 +191,8 @@ namespace AsciiVideoStudio
             bool close = i == 2;
             Color top, bottom;
             if (close) { top = Xp.Hex(0xE5795E); bottom = Xp.Hex(0xC23A1A); }
-            else { top = Xp.Hex(0x5592F8); bottom = Xp.Hex(0x1A55D8); }
-            if (!Active) { top = Xp.Hex(0x9FB6EE); bottom = Xp.Hex(0x7E99E3); }
+            else { top = Xp.Hex(0x5A5A5A); bottom = Xp.Hex(0x1E1E1E); }
+            if (!Active) { top = Xp.Hex(0x4A4A4A); bottom = Xp.Hex(0x333333); }
             if (down == i && hot == i) { var t = top; top = bottom; bottom = t; }
             else if (hot == i) { top = ControlPaint.Light(top, .25f); bottom = ControlPaint.Light(bottom, .25f); }
 
@@ -306,7 +306,7 @@ namespace AsciiVideoStudio
         public Color CustomInk = Xp.Hex(0x00FFD0);
         public event EventHandler SelectedChanged;
 
-        public StyleList() { Height = 50; BackColor = Color.White; }
+        public StyleList() { Height = 50; BackColor = Xp.Field; }
 
         public int Selected
         {
@@ -325,7 +325,7 @@ namespace AsciiVideoStudio
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            g.Clear(Color.White);
+            g.Clear(Xp.Field);
             using (var p = new Pen(Xp.FieldEdge)) g.DrawRectangle(p, 0, 0, Width - 1, Height - 1);
             for (int i = 0; i < Names.Length; i++)
             {
@@ -338,7 +338,7 @@ namespace AsciiVideoStudio
                 Size ts = TextRenderer.MeasureText(Names[i], Xp.Small);
                 var label = new Rectangle(c.X + (c.Width - ts.Width) / 2 - 1, th.Bottom + 3, ts.Width + 2, ts.Height);
                 if (on) using (var b = new SolidBrush(Xp.Select)) g.FillRectangle(b, label);
-                Xp.Text(g, Names[i], Xp.Small, on ? Color.White : Color.Black, label, TextFormatFlags.HorizontalCenter);
+                Xp.Text(g, Names[i], Xp.Small, on ? Color.White : Xp.Fore, label, TextFormatFlags.HorizontalCenter);
             }
         }
     }

@@ -12,18 +12,20 @@ namespace AsciiVideoStudio
 {
     static class Xp
     {
-        public static readonly Color Face = Color.FromArgb(236, 233, 216);
-        public static readonly Color Edge = Color.FromArgb(172, 168, 153);
-        public static readonly Color GroupEdge = Color.FromArgb(208, 208, 191);
-        public static readonly Color Legend = Color.FromArgb(0, 70, 213);
-        public static readonly Color FieldEdge = Color.FromArgb(127, 157, 185);
-        public static readonly Color ControlEdge = Color.FromArgb(28, 81, 128);
+        public static readonly Color Face = Color.FromArgb(24, 24, 24);
+        public static readonly Color Edge = Color.FromArgb(58, 58, 58);
+        public static readonly Color GroupEdge = Color.FromArgb(70, 70, 70);
+        public static readonly Color Legend = Color.FromArgb(120, 170, 255);
+        public static readonly Color FieldEdge = Color.FromArgb(90, 90, 90);
+        public static readonly Color ControlEdge = Color.FromArgb(140, 140, 140);
         public static readonly Color Select = Color.FromArgb(49, 106, 197);
         public static readonly Color Check = Color.FromArgb(33, 161, 33);
         public static readonly Color Hot = Color.FromArgb(248, 179, 48);
-        public static readonly Color Disabled = Color.FromArgb(161, 159, 149);
-        public static readonly Color Frame = Color.FromArgb(0, 72, 241);
-        public static readonly Color FrameInactive = Color.FromArgb(122, 150, 223);
+        public static readonly Color Disabled = Color.FromArgb(100, 100, 100);
+        public static readonly Color Fore = Color.FromArgb(232, 232, 232);
+        public static readonly Color Field = Color.FromArgb(10, 10, 10);
+        public static readonly Color Frame = Color.FromArgb(18, 18, 18);
+        public static readonly Color FrameInactive = Color.FromArgb(60, 60, 60);
 
         public static readonly Font Ui = NewFont("Tahoma", 8.25f, FontStyle.Regular);
         public static readonly Font UiBold = NewFont("Tahoma", 8.25f, FontStyle.Bold);
@@ -122,8 +124,8 @@ namespace AsciiVideoStudio
             using (var path = Xp.Round(r, 3))
             {
                 Color[] fill = pressed && hover
-                    ? new[] { Xp.Hex(0xCDCAC3), Xp.Hex(0xE3E2DA), Xp.Hex(0xEEEDE5) }
-                    : new[] { Color.White, Xp.Hex(0xECEBE6), Xp.Hex(0xD6D0C5) };
+                    ? new[] { Xp.Hex(0x1E1E1E), Xp.Hex(0x2A2A2A), Xp.Hex(0x333333) }
+                    : new[] { Xp.Hex(0x505050), Xp.Hex(0x303030), Xp.Hex(0x262626) };
                 using (var b = new LinearGradientBrush(new Rectangle(0, -1, Width, Height + 2), fill[0], fill[2], 90f))
                 {
                     b.InterpolationColors = new ColorBlend { Colors = fill, Positions = new[] { 0f, .86f, 1f } };
@@ -132,13 +134,13 @@ namespace AsciiVideoStudio
                 g.SmoothingMode = SmoothingMode.None;
                 var inner = new Rectangle(1, 1, Width - 3, Height - 3);
                 if (Enabled && hover && !pressed) Bevel(g, inner, Xp.Hex(0xFFF0CF), Xp.Hex(0xF9B33C), Xp.Hex(0xE59700));
-                else if (Enabled && (IsDefault || Focused)) Bevel(g, inner, Xp.Hex(0xCEE7FF), Xp.Hex(0xBCD4F6), Xp.Hex(0x89ADE4));
+                else if (Enabled && (IsDefault || Focused)) Bevel(g, inner, Xp.Hex(0x6FA0FF), Xp.Hex(0x4A7FE0), Xp.Hex(0x2F5FC0));
                 g.SmoothingMode = SmoothingMode.AntiAlias;
-                using (var pen = new Pen(Enabled ? Xp.Hex(0x003C74) : Xp.Hex(0xC9C7BA))) g.DrawPath(pen, path);
+                using (var pen = new Pen(Enabled ? Xp.Hex(0x000000) : Xp.Hex(0x3A3A3A))) g.DrawPath(pen, path);
             }
             g.SmoothingMode = SmoothingMode.None;
 
-            Color fore = Enabled ? Color.Black : Xp.Disabled;
+            Color fore = Enabled ? Xp.Fore : Xp.Disabled;
             if (Swatch != Color.Empty)
             {
                 var sw = new Rectangle(7, Height / 2 - 6, 20, 11);
@@ -213,7 +215,7 @@ namespace AsciiVideoStudio
             g.Clear(Parent != null ? Parent.BackColor : Xp.Face);
             int y = (Height - 13) / 2;
             var box = new Rectangle(0, y, 12, 12);
-            Color[] fill = pressed ? new[] { Xp.Hex(0xB0B0A7), Xp.Hex(0xE3E1D4) } : new[] { Xp.Hex(0xDCDCD7), Color.White };
+            Color[] fill = pressed ? new[] { Xp.Hex(0x111111), Xp.Hex(0x202020) } : new[] { Xp.Hex(0x1A1A1A), Xp.Hex(0x3A3A3A) };
             if (Radio)
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -236,7 +238,7 @@ namespace AsciiVideoStudio
                     using (var p = new Pen(Enabled ? Xp.Check : Xp.Disabled, 2f))
                         g.DrawLines(p, new[] { new Point(3, y + 6), new Point(5, y + 8), new Point(9, y + 3) });
             }
-            Xp.Text(g, Text, Font, Enabled ? Color.Black : Xp.Disabled, new Rectangle(17, 0, Width - 17, Height), TextFormatFlags.VerticalCenter);
+            Xp.Text(g, Text, Font, Enabled ? Xp.Fore : Xp.Disabled, new Rectangle(17, 0, Width - 17, Height), TextFormatFlags.VerticalCenter);
         }
     }
 
@@ -289,18 +291,18 @@ namespace AsciiVideoStudio
             g.Clear(Parent != null ? Parent.BackColor : Xp.Face);
             int cy = Height / 2;
             var track = new Rectangle(2, cy - 2, Width - 5, 3);
-            g.FillRectangle(Brushes.White, track);
-            using (var p = new Pen(Xp.Hex(0x9D9C99))) { g.DrawLine(p, track.Left, track.Top, track.Right, track.Top); g.DrawLine(p, track.Left, track.Top, track.Left, track.Bottom); }
-            using (var p = new Pen(Xp.Hex(0xF3F3EF))) { g.DrawLine(p, track.Left, track.Bottom, track.Right, track.Bottom); g.DrawLine(p, track.Right, track.Top, track.Right, track.Bottom); }
+            using (var b = new SolidBrush(Xp.Field)) g.FillRectangle(b, track);
+            using (var p = new Pen(Xp.Hex(0x000000))) { g.DrawLine(p, track.Left, track.Top, track.Right, track.Top); g.DrawLine(p, track.Left, track.Top, track.Left, track.Bottom); }
+            using (var p = new Pen(Xp.Hex(0x4A4A4A))) { g.DrawLine(p, track.Left, track.Bottom, track.Right, track.Bottom); g.DrawLine(p, track.Right, track.Top, track.Right, track.Bottom); }
 
             // pentagon thumb pointing down, like the XP trackbar
             int x = ThumbX, top = cy - 9;
             var pts = new[] { new Point(x - 5, top), new Point(x + 5, top), new Point(x + 5, top + 13), new Point(x, top + 18), new Point(x - 5, top + 13) };
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            using (var b = new LinearGradientBrush(new Rectangle(x - 5, top, 11, 19), Color.White, Xp.Hex(0xE8E8E0), 90f)) g.FillPolygon(b, pts);
+            using (var b = new LinearGradientBrush(new Rectangle(x - 5, top, 11, 19), Xp.Hex(0x6A6A6A), Xp.Hex(0x383838), 90f)) g.FillPolygon(b, pts);
             Color accent = !Enabled ? Xp.Disabled : (hover || pressed) ? Xp.Hex(0xFAC360) : Xp.Hex(0x21A121);
             using (var p = new Pen(accent, 2f)) { g.DrawLine(p, x - 4, top + 13, x, top + 17); g.DrawLine(p, x + 4, top + 13, x, top + 17); }
-            using (var p = new Pen(Enabled ? Xp.Hex(0x7B9EBD) : Xp.Disabled)) g.DrawPolygon(p, pts);
+            using (var p = new Pen(Enabled ? Xp.Hex(0x0A0A0A) : Xp.Disabled)) g.DrawPolygon(p, pts);
             g.SmoothingMode = SmoothingMode.None;
         }
     }
@@ -348,26 +350,26 @@ namespace AsciiVideoStudio
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            g.Clear(Color.White);
-            g.DrawRectangle(new Pen(Enabled ? Xp.FieldEdge : Xp.Hex(0xC9C7BA)), 0, 0, Width - 1, Height - 1);
+            g.Clear(Xp.Field);
+            g.DrawRectangle(new Pen(Enabled ? Xp.FieldEdge : Xp.Hex(0x3A3A3A)), 0, 0, Width - 1, Height - 1);
             var item = SelectedItem;
             if (item != null)
-                Xp.Text(g, item.ToString(), Font, Enabled ? Color.Black : Xp.Disabled, new Rectangle(3, 0, Width - 22, Height), TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                Xp.Text(g, item.ToString(), Font, Enabled ? Xp.Fore : Xp.Disabled, new Rectangle(3, 0, Width - 22, Height), TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
 
             var b = new Rectangle(Width - 18, 2, 16, Height - 4);
-            Color[] fill = !Enabled ? new[] { Xp.Hex(0xF4F3EE), Xp.Hex(0xE9E8E2) }
-                         : pressed ? new[] { Xp.Hex(0x6E8EF1), Xp.Hex(0xA4BEF8) }
-                         : hover ? new[] { Xp.Hex(0xDAE7FF), Xp.Hex(0xB8D0FC) }
-                         : new[] { Xp.Hex(0xC1D3FB), Xp.Hex(0xA2BAF6) };
+            Color[] fill = !Enabled ? new[] { Xp.Hex(0x2A2A2A), Xp.Hex(0x222222) }
+                         : pressed ? new[] { Xp.Hex(0x1E1E1E), Xp.Hex(0x3A3A3A) }
+                         : hover ? new[] { Xp.Hex(0x6A6A6A), Xp.Hex(0x4A4A4A) }
+                         : new[] { Xp.Hex(0x585858), Xp.Hex(0x383838) };
             g.SmoothingMode = SmoothingMode.AntiAlias;
             using (var path = Xp.Round(b, 2))
             {
                 using (var br = new LinearGradientBrush(b, fill[0], fill[1], 90f)) g.FillPath(br, path);
-                using (var p = new Pen(Enabled ? Xp.Hex(0xB1C8F7) : Xp.Hex(0xE2E1DB))) g.DrawPath(p, path);
+                using (var p = new Pen(Enabled ? Xp.Hex(0x707070) : Xp.Hex(0x333333))) g.DrawPath(p, path);
             }
             g.SmoothingMode = SmoothingMode.None;
             int ax = b.Left + b.Width / 2, ay = b.Top + b.Height / 2 - 1;
-            using (var p = new Pen(Enabled ? Xp.Hex(0x4D6185) : Xp.Disabled, 2f))
+            using (var p = new Pen(Enabled ? Xp.Fore : Xp.Disabled, 2f))
                 g.DrawLines(p, new[] { new Point(ax - 3, ay - 1), new Point(ax, ay + 2), new Point(ax + 3, ay - 1) });
         }
     }
@@ -380,7 +382,9 @@ namespace AsciiVideoStudio
         public XpTextBox(Font font)
         {
             Box.Font = font;
-            BackColor = Color.White;
+            BackColor = Xp.Field;
+            Box.BackColor = Xp.Field;
+            Box.ForeColor = Xp.Fore;
             Height = Box.PreferredHeight + 6;
             Controls.Add(Box);
             SetStyle(ControlStyles.ResizeRedraw, true);
@@ -462,7 +466,7 @@ namespace AsciiVideoStudio
 
         public static Label Label(string text, Color? color = null)
         {
-            return new Label { Text = text, AutoSize = true, Font = Xp.Ui, ForeColor = color ?? Color.Black, BackColor = Color.Transparent };
+            return new Label { Text = text, AutoSize = true, Font = Xp.Ui, ForeColor = color ?? Xp.Fore, BackColor = Color.Transparent };
         }
 
         protected override void OnLayout(LayoutEventArgs e)
@@ -506,11 +510,11 @@ namespace AsciiVideoStudio
             if (Progress >= 0)
             {
                 Size ts = TextRenderer.MeasureText(Message, Font);
-                Xp.Text(g, Message, Font, Color.Black, new Rectangle(main.X + 4, main.Y, ts.Width + 4, main.Height), TextFormatFlags.VerticalCenter);
+                Xp.Text(g, Message, Font, Xp.Fore, new Rectangle(main.X + 4, main.Y, ts.Width + 4, main.Height), TextFormatFlags.VerticalCenter);
                 var bar = new Rectangle(main.X + ts.Width + 14, main.Y + 2, Math.Min(200, main.Width - ts.Width - 20), main.Height - 4);
                 if (bar.Width > 20)
                 {
-                    g.FillRectangle(Brushes.White, bar);
+                    using (var b = new SolidBrush(Xp.Field)) g.FillRectangle(b, bar);
                     using (var p = new Pen(Xp.Hex(0x686868))) g.DrawRectangle(p, bar);
                     int fill = (int)((bar.Width - 4) * Math.Min(1, Progress));
                     for (int bx = 0; bx + 6 <= fill; bx += 8)
@@ -519,14 +523,14 @@ namespace AsciiVideoStudio
                 }
             }
             // size grip
-            using (var p = new Pen(Xp.Hex(0xB8B4A2)))
+            using (var p = new Pen(Xp.Hex(0x555555)))
                 for (int i = 0; i < 3; i++) g.DrawLine(p, Width - 3 - i * 4, Height - 2, Width - 2, Height - 3 - i * 4);
         }
 
         void Field(Graphics g, Rectangle r, string text)
         {
-            using (var p = new Pen(Xp.Hex(0xC2BFA5))) g.DrawRectangle(p, r);
-            Xp.Text(g, text, Font, Color.Black, new Rectangle(r.X + 4, r.Y, r.Width - 6, r.Height), TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            using (var p = new Pen(Xp.Hex(0x3C3C3C))) g.DrawRectangle(p, r);
+            Xp.Text(g, text, Font, Xp.Fore, new Rectangle(r.X + 4, r.Y, r.Width - 6, r.Height), TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         }
     }
 
@@ -540,6 +544,7 @@ namespace AsciiVideoStudio
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
         {
             if (e.Item.Selected && e.Item.Enabled && (e.Item.IsOnDropDown || e.Item.Owner is MenuStrip)) e.TextColor = Color.White;
+            else e.TextColor = e.Item.Enabled ? Xp.Fore : Xp.Disabled;
             base.OnRenderItemText(e);
         }
 
@@ -562,22 +567,22 @@ namespace AsciiVideoStudio
             public override Color MenuItemPressedGradientBegin { get { return Xp.Select; } }
             public override Color MenuItemPressedGradientEnd { get { return Xp.Select; } }
             public override Color MenuItemBorder { get { return Xp.Select; } }
-            public override Color MenuBorder { get { return Xp.Hex(0xACA899); } }
-            public override Color ToolStripDropDownBackground { get { return Color.White; } }
+            public override Color MenuBorder { get { return Xp.Hex(0x4A4A4A); } }
+            public override Color ToolStripDropDownBackground { get { return Xp.Hex(0x202020); } }
             public override Color ImageMarginGradientBegin { get { return Xp.Face; } }
             public override Color ImageMarginGradientMiddle { get { return Xp.Face; } }
             public override Color ImageMarginGradientEnd { get { return Xp.Face; } }
-            public override Color ButtonSelectedHighlight { get { return Color.White; } }
-            public override Color ButtonSelectedGradientBegin { get { return Color.White; } }
-            public override Color ButtonSelectedGradientMiddle { get { return Color.White; } }
-            public override Color ButtonSelectedGradientEnd { get { return Xp.Hex(0xF4F3EE); } }
+            public override Color ButtonSelectedHighlight { get { return Xp.Hex(0x333333); } }
+            public override Color ButtonSelectedGradientBegin { get { return Xp.Hex(0x3A3A3A); } }
+            public override Color ButtonSelectedGradientMiddle { get { return Xp.Hex(0x333333); } }
+            public override Color ButtonSelectedGradientEnd { get { return Xp.Hex(0x2C2C2C); } }
             public override Color ButtonSelectedBorder { get { return Xp.Edge; } }
-            public override Color ButtonPressedGradientBegin { get { return Xp.Hex(0xE3E2DA); } }
-            public override Color ButtonPressedGradientMiddle { get { return Xp.Hex(0xE3E2DA); } }
-            public override Color ButtonPressedGradientEnd { get { return Xp.Hex(0xE3E2DA); } }
+            public override Color ButtonPressedGradientBegin { get { return Xp.Hex(0x222222); } }
+            public override Color ButtonPressedGradientMiddle { get { return Xp.Hex(0x222222); } }
+            public override Color ButtonPressedGradientEnd { get { return Xp.Hex(0x222222); } }
             public override Color ButtonPressedBorder { get { return Xp.Edge; } }
             public override Color SeparatorDark { get { return Xp.Edge; } }
-            public override Color SeparatorLight { get { return Color.White; } }
+            public override Color SeparatorLight { get { return Xp.Hex(0x2A2A2A); } }
             public override Color CheckBackground { get { return Xp.Face; } }
             public override Color CheckSelectedBackground { get { return Xp.Select; } }
             public override Color GripDark { get { return Xp.Face; } }
