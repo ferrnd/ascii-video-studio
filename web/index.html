@@ -11,14 +11,6 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:#000;font:11px Tahoma,Verdana,"DejaVu Sans",sans-serif;color:var(--fore);overflow:hidden}
 #win{position:absolute;inset:0;display:flex;flex-direction:column;background:#121212;border:1px solid #000}
-.title{height:30px;flex:none;display:flex;align-items:center;padding:0 5px 0 7px;background:linear-gradient(#6a6a6a 0,#3a3a3a 10%,#1a1a1a 45%,#0a0a0a 88%,#000);border-radius:7px 7px 0 0}
-.title b{font:bold 13px "Trebuchet MS",sans-serif;color:#fff;text-shadow:1px 1px #000;margin-left:6px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tbtn{width:21px;height:21px;border:1px solid #fff;border-radius:3px;margin-left:2px;background:linear-gradient(135deg,#5a5a5a,#1e1e1e);position:relative}
-.tbtn.x{background:linear-gradient(135deg,#e5795e,#c23a1a)}
-.tbtn.min:after{content:"";position:absolute;left:5px;bottom:5px;width:7px;height:3px;background:#fff}
-.tbtn.max:after{content:"";position:absolute;left:4px;top:4px;width:9px;height:9px;border:1px solid #fff;border-top-width:3px}
-.tbtn.x:before,.tbtn.x:after{content:"";position:absolute;left:9px;top:4px;width:2px;height:11px;background:#fff;transform:rotate(45deg)}
-.tbtn.x:after{transform:rotate(-45deg)}
 .bar{flex:none;display:flex;align-items:center;background:var(--face);border-bottom:1px solid var(--edge);margin:0 4px}
 .menu{padding:2px 2px;gap:0}
 .menu>div{position:relative}
@@ -93,11 +85,6 @@ select{width:135px;appearance:none;padding-right:20px;background:var(--field) ur
 </head>
 <body>
 <div id="win">
- <div class="title">
-  <svg width="16" height="16" viewBox="0 0 16 16"><rect y="1" width="16" height="14" fill="black" stroke="white"/><path d="M3 5l3 3-3 3M8 11h4" stroke="#33ff33" stroke-width="1.6" fill="none"/></svg>
-  <b id="title">ASCII</b>
-  <div class="tbtn min"></div><div class="tbtn max"></div><div class="tbtn x"></div>
- </div>
  <div class="bar menu" id="menu">
   <div><span><u>F</u>ile</span><div class="drop">
    <div data-act="open">Open video...<i>Ctrl+O</i></div>
@@ -303,7 +290,7 @@ function load(file){
   vid.onloadedmetadata=()=>{
     loaded=true;name=file.name;key=null;applyDefaults();
     $("out").style.display="block";$("empty").style.display="none";
-    $("title").textContent="ASCII - "+name;document.title="ASCII - "+name;
+    document.title="ASCII - "+name;
     const d=vid.duration;$("seek").disabled=!isFinite(d);$("tEnd").textContent=isFinite(d)?fmt(d):"--:--";
     fillLengths(d);
     $("f1").textContent=vid.videoWidth+"x"+vid.videoHeight;
