@@ -6,6 +6,8 @@
 
 ![ASCII output: red hands with the background removed, a vivid eye, binary characters and Matrix green](docs/styles.jpg)
 
+![Two hands reaching for each other, rendered as colored ASCII](docs/hands.jpg)
+
 ## What it does
 
 - Open a video or an image (PNG, JPEG, BMP, GIF, TIFF), or drag one onto the window, and it shows as colored ASCII.
