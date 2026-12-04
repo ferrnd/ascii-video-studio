@@ -386,7 +386,7 @@ namespace AsciiVideoStudio
             var pl = Player;
             if (pl == null)
             {
-                Xp.Text(g, "No video loaded.\n\nDrop a video here, or use File > Open video.", Xp.Mono, Green, screen,
+                Xp.Text(g, "Nothing open.\n\nDrop a video or an image here, or use File > Open.", Xp.Mono, Green, screen,
                         TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
                 return;
             }

@@ -4,7 +4,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("ASCII")]
 [assembly: AssemblyProduct("ASCII")]
-[assembly: AssemblyVersion("1.5.0.0")]
+[assembly: AssemblyVersion("1.6.0.0")]
 
 namespace AsciiVideoStudio
 {

@@ -1,4 +1,4 @@
-// The main window: menu, toolbar, terminal preview with a seek bar, a side panel of
+﻿// The main window: menu, toolbar, terminal preview with a seek bar, a side panel of
 // grouped settings, and the status bar. Everything uses the XP look from Xp.cs.
 
 using System;
@@ -78,7 +78,7 @@ namespace AsciiVideoStudio
             // ----- menu and toolbar -----
             var menu = new MenuStrip { Renderer = XpRenderer.Instance, Font = Xp.Ui, Padding = new Padding(2, 2, 0, 2) };
             var file = new ToolStripMenuItem("&File");
-            file.DropDownItems.Add(new ToolStripMenuItem("&Open video...", null, (s, e) => OpenDialog()) { ShortcutKeys = Keys.Control | Keys.O });
+            file.DropDownItems.Add(new ToolStripMenuItem("&Open...", null, (s, e) => OpenDialog()) { ShortcutKeys = Keys.Control | Keys.O });
             file.DropDownItems.Add(menuExport);
             file.DropDownItems.Add(new ToolStripSeparator());
             file.DropDownItems.Add(new ToolStripMenuItem("E&xit", null, (s, e) => Close()));
@@ -92,7 +92,7 @@ namespace AsciiVideoStudio
             menuPause.Click += (s, e) => TogglePause();
 
             var tools = new ToolStrip { Renderer = XpRenderer.Instance, GripStyle = ToolStripGripStyle.Hidden, Font = Xp.Ui, Padding = new Padding(4, 2, 4, 2), ImageScalingSize = new Size(20, 20) };
-            var toolOpen = new ToolStripButton("Open video", Icons.Folder(), (s, e) => OpenDialog());
+            var toolOpen = new ToolStripButton("Open", Icons.Folder(), (s, e) => OpenDialog());
             var toolReset = new ToolStripButton("Reset settings", Icons.Reset(), (s, e) => ApplyDefaults());
             foreach (var b in new[] { toolOpen, toolPause, toolReset, toolExport })
             {
@@ -326,7 +326,7 @@ namespace AsciiVideoStudio
 
         void OpenDialog()
         {
-            using (var dlg = new OpenFileDialog { Filter = "Videos|*.mp4;*.mov;*.m4v;*.avi;*.wmv;*.mkv;*.webm|All files|*.*" })
+            using (var dlg = new OpenFileDialog { Filter = "Videos and images|*.mp4;*.mov;*.m4v;*.avi;*.wmv;*.mkv;*.webm;*.png;*.jpg;*.jpeg;*.jfif;*.bmp;*.gif;*.tif;*.tiff|Videos|*.mp4;*.mov;*.m4v;*.avi;*.wmv;*.mkv;*.webm|Images|*.png;*.jpg;*.jpeg;*.jfif;*.bmp;*.gif;*.tif;*.tiff|All files|*.*" })
                 if (dlg.ShowDialog(this) == DialogResult.OK) LoadVideo(dlg.FileName);
         }
 
@@ -342,7 +342,7 @@ namespace AsciiVideoStudio
             catch (Exception ex)
             {
                 SetStatus("Ready");
-                MessageBox.Show(this, "This video can't be opened.\n\n" + ex.Message, "ASCII", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, "This file can't be opened.\n\n" + ex.Message, "ASCII", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             if (player != null) player.Dispose();
@@ -359,6 +359,11 @@ namespace AsciiVideoStudio
             seek.Value = 0;
             timeEnd.Text = reader.Duration > 0 ? Time(reader.Duration) : "--:--";
             seekRow.PerformLayout();
+            bool image = IsImage;
+            if (image) player.Paused = true;   // a still image only re-renders when a setting changes
+            length.Enabled = audio.Enabled = !image;
+            toolPause.Enabled = menuPause.Enabled = !image;
+            SetExporting(false);
             Text = "ASCII - " + Path.GetFileName(path);
             UpdateCommand();
             UpdateFields();
@@ -387,9 +392,11 @@ namespace AsciiVideoStudio
             }
         }
 
+        bool IsImage { get { return player != null && player.Reader is ImageSource; } }
+
         void TogglePause()
         {
-            if (player == null) return;
+            if (player == null || IsImage) return;
             player.Paused = !player.Paused;
             bool playing = !player.Paused;
             toolPause.Text = playing ? "Pause" : "Play";
@@ -407,8 +414,9 @@ namespace AsciiVideoStudio
             timeNow.Text = Time(seek.Dragging ? seek.Value / 10.0 : pos);
             string left = exportCancel != null ? "[ EXPORTING ]" : player.Paused ? "[ PAUSED ]" : "[ PLAYING ]";
             left += " " + Time(pos) + " / " + (r.Duration > 0 ? Time(r.Duration) : "--:--");
+            if (IsImage) left = "[ IMAGE ] " + r.Width + "x" + r.Height;
             int cols = AsciiRenderer.ColumnsFor(settings.Columns, r.Width, r.Height);
-            string right = cols + "x" + AsciiRenderer.RowsFor(cols, r.Width, r.Height) + " @ " + r.Fps.ToString("0.##") + " fps";
+            string right = cols + "x" + AsciiRenderer.RowsFor(cols, r.Width, r.Height) + (IsImage ? " chars" : " @ " + r.Fps.ToString("0.##") + " fps");
             if (left != terminal.StatusLeft || right != terminal.StatusRight)
             {
                 terminal.StatusLeft = left; terminal.StatusRight = right;
@@ -424,8 +432,9 @@ namespace AsciiVideoStudio
 
         void UpdateFields()
         {
-            if (player == null) { status.Fields = new[] { "No video" }; status.Invalidate(); return; }
+            if (player == null) { status.Fields = new[] { "Nothing open" }; status.Invalidate(); return; }
             var r = player.Reader;
+            if (IsImage) { status.Fields = new[] { r.Width + "x" + r.Height, "Image" }; status.Invalidate(); return; }
             status.Fields = new[] { r.Width + "x" + r.Height + " decoded", r.Fps.ToString("0.##") + " fps", r.Duration > 0 ? r.Duration.ToString("0.#") + " s" : "unknown length" };
             status.Invalidate();
         }
@@ -433,7 +442,7 @@ namespace AsciiVideoStudio
         void About()
         {
             MessageBox.Show(this, "ASCII " + typeof(MainForm).Assembly.GetName().Version.ToString(3) +
-                "\n\nTurns videos into colored ASCII art and exports MP4.\nhttps://github.com/ferrnd/ascii-video-studio",
+                "\n\nTurns videos and images into colored ASCII art and exports MP4 or PNG.\nhttps://github.com/ferrnd/ascii-video-studio",
                 "About ASCII", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
@@ -442,7 +451,17 @@ namespace AsciiVideoStudio
         void ExportClicked()
         {
             if (exportCancel != null) { exportCancel.Cancel(); return; }
-            if (player == null) { SetStatus("Open a video first."); return; }
+            if (player == null) { SetStatus("Open a video or an image first."); return; }
+            if (IsImage)
+            {
+                using (var dlg = new SaveFileDialog { Filter = "PNG image|*.png", FileName = Path.GetFileNameWithoutExtension(videoPath) + "_ascii.png" })
+                {
+                    if (dlg.ShowDialog(this) != DialogResult.OK) return;
+                    try { SetStatus(ImageSource.ExportPng(player.Reader, dlg.FileName, settings.Clone())); }
+                    catch (Exception ex) { SetStatus("Export failed: " + ex.Message); }
+                }
+                return;
+            }
 
             string path;
             using (var dlg = new SaveFileDialog { Filter = "MP4 video|*.mp4", FileName = Path.GetFileNameWithoutExtension(videoPath) + "_ascii.mp4" })
@@ -482,9 +501,10 @@ namespace AsciiVideoStudio
 
         void SetExporting(bool on)
         {
-            export.Text = on ? "Cancel export" : "Export MP4...";
-            menuExport.Text = on ? "Cancel &export" : "&Export MP4...";
-            toolExport.Text = on ? "Cancel export" : "Export MP4";
+            string kind = IsImage ? "PNG" : "MP4";
+            export.Text = on ? "Cancel export" : "Export " + kind + "...";
+            menuExport.Text = on ? "Cancel &export" : "&Export " + kind + "...";
+            toolExport.Text = on ? "Cancel export" : "Export " + kind;
             status.Progress = on ? 0 : -1;
             if (on) status.Message = "Exporting...";
             status.Invalidate();
