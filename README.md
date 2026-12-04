@@ -21,6 +21,10 @@
 
 Every new video starts from the default settings. Click the picture or press Space to pause.
 
+## Try it online
+
+**[ascii-video-studio-seven.vercel.app](https://ascii-video-studio-seven.vercel.app)** is the same app in the browser. Videos never leave your computer. The web version exports in real time (MP4 in Chrome and Edge, WebM elsewhere).
+
 ## Download
 
 Get `ASCII.exe` from the [Releases](../../releases) page.
@@ -63,6 +67,7 @@ The build writes `dist\ASCII.exe`.
 | `src/Export.cs` | MP4 export (Media Foundation) |
 | `src/FFmpeg.cs` | Video reading and MP4 export through ffmpeg |
 | `src/MediaFoundation.cs` | Media Foundation interop |
+| `web/index.html` | The web version, in one file |
 | `tools/make_icon.py` | Draws the app icon |
 
 ## Credits
