@@ -7,24 +7,28 @@ namespace AsciiVideoStudio
 {
     // Decodes a video into top-down BGRA frames, scaled down to at most `maxWidth` pixels
     // wide (the ASCII grid never needs more), with optional PCM audio for re-encoding.
-    sealed class VideoReader : IDisposable
+    sealed class VideoReader : IVideoSource
     {
         IMFSourceReader reader;
         IMFDXGIDeviceManager deviceManager;
         public static bool UseGpu = true;
         int stride;
-        public int Width, Height;
-        public int FpsNum, FpsDen;
+        public int Width { get; private set; }
+        public int Height { get; private set; }
+        public int FpsNum { get; private set; }
+        public int FpsDen { get; private set; }
         public double Fps { get { return (double)FpsNum / FpsDen; } }
-        public double Duration;            // seconds
+        public double Duration { get; private set; }   // seconds
         public bool HasAudio;
         public IMFMediaType AudioType;     // PCM type of the audio stream, when selected
-        public byte[] Frame;               // last decoded frame, BGRA, Width x Height
+        public byte[] Frame { get; private set; }      // last decoded frame, BGRA, Width x Height
 
         public VideoReader(string path, int maxWidth, bool withAudio)
         {
+            // Windows 7 has no scaling video processor (and no Direct3D 11 video): fall back to
+            // full-size frames decoded on the CPU
             try { Open(path, maxWidth, true); }
-            catch (COMException) { Dispose(); Open(path, 0, false); }   // no scaling support: use full size
+            catch (Exception) { Dispose(); Open(path, 0, false); }
             if (withAudio) SelectAudio();
         }
 
@@ -37,7 +41,11 @@ namespace AsciiVideoStudio
             if (scale)
             {
                 // GPU decoding: needs a Direct3D device manager (falls back to the CPU without one)
-                if (deviceManager == null && UseGpu) deviceManager = MF.CreateDeviceManager();
+                if (deviceManager == null && UseGpu)
+                {
+                    try { deviceManager = MF.CreateDeviceManager(); }
+                    catch (Exception) { UseGpu = false; }   // d3d11.dll or MFCreateDXGIDeviceManager missing (Windows 7)
+                }
                 if (deviceManager != null)
                 {
                     Guid hw = MF.READWRITE_ENABLE_HARDWARE_TRANSFORMS, d3d = MF.SOURCE_READER_D3D_MANAGER;
