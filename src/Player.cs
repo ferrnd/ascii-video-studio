@@ -23,6 +23,7 @@ namespace AsciiVideoStudio
         volatile bool paused, dirty, stopping;
         double limit = double.MaxValue;
         double seekTo = -1;
+        bool pastLimit;
         public volatile float Position;   // seconds, of the frame on screen
 
         public void Seek(double seconds) { Interlocked.Exchange(ref seekTo, seconds); dirty = true; }
@@ -68,13 +69,15 @@ namespace AsciiVideoStudio
             {
                 if (paused && !dirty) { Thread.Sleep(15); startTs = -1; continue; }
                 double seek = Interlocked.Exchange(ref seekTo, -1);
-                if (seek >= 0) { Reader.Seek(seek); startTs = -1; hasFrame = false; skipped = 0; }
+                if (seek >= 0) { Reader.Seek(seek); startTs = -1; hasFrame = false; skipped = 0; pastLimit = seek >= Interlocked.CompareExchange(ref limit, 0, 0); }
 
                 if (!paused || !hasFrame)
                 {
                     long ts;
-                    if (!Reader.ReadFrame(out ts) || ts / 1e7 >= Interlocked.CompareExchange(ref limit, 0, 0))
+                    // loop at the chosen length, unless the user jumped past it on purpose
+                    if (!Reader.ReadFrame(out ts) || (!pastLimit && ts / 1e7 >= Interlocked.CompareExchange(ref limit, 0, 0)))
                     {
+                        pastLimit = false;
                         Reader.Rewind();
                         startTs = -1;
                         if (!Reader.ReadFrame(out ts)) { Thread.Sleep(50); continue; }

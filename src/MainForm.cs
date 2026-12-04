@@ -118,6 +118,13 @@ namespace AsciiVideoStudio
             };
             terminal.Click += (s, e) => TogglePause();
             seek.Released += (s, e) => { if (player != null) player.Seek(seek.Value / 10.0); };
+            var scrub = System.Diagnostics.Stopwatch.StartNew();
+            seek.ValueChanged += (s, e) =>   // live scrubbing while dragging
+            {
+                if (player == null || !seek.Dragging || scrub.ElapsedMilliseconds < 120) return;
+                scrub.Restart();
+                player.Seek(seek.Value / 10.0);
+            };
             var body = new Panel { Dock = DockStyle.Fill, BackColor = Xp.Face, Padding = new Padding(8, 6, 8, 8) };
             previewGroup.Dock = DockStyle.Fill;
             body.Controls.Add(previewGroup);
