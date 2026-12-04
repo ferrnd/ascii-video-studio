@@ -1,6 +1,6 @@
 # ASCII Video Studio
 
-A tiny native Windows app that turns videos into colored ASCII art and exports the result as MP4. It is one **~60 KB** `.exe` with no installer and no dependencies.
+A tiny app that turns videos into colored ASCII art and exports the result as MP4. It is one **~75 KB** `.exe` with no installer. The same file runs on Windows 7, 8, 10 and 11, and on Linux.
 
 ![The app playing a video as ASCII](docs/screenshot.jpg)
 
@@ -21,11 +21,23 @@ Every new video starts from the default settings. Click the picture or press Spa
 
 ## Download
 
-Get `AsciiVideoStudio.exe` from the [Releases](../../releases) page and run it. It needs Windows 10 or 11.
+Get `AsciiVideoStudio.exe` from the [Releases](../../releases) page.
+
+**Windows 7, 8, 8.1, 10 and 11**: run it. It needs .NET Framework 4, which Windows 8 and later include and Windows 7 gets from Windows Update. On "N" editions of Windows, install the Media Feature Pack or put `ffmpeg.exe` next to the app.
+
+**Linux**: install Mono and FFmpeg, then run the same file with Mono:
+
+```sh
+sudo apt install mono-complete ffmpeg     # Debian, Ubuntu, Mint
+sudo dnf install mono-complete ffmpeg     # Fedora
+sudo pacman -S mono ffmpeg                # Arch
+mono AsciiVideoStudio.exe
+```
 
 ## How it works
 
-- Videos are decoded and encoded with **Media Foundation**, which ships with Windows. The GPU's video decoder is used when one is available, so the app carries no codecs.
+- On Windows, videos are decoded and encoded with **Media Foundation**, which ships with Windows. The GPU's video decoder is used when one is available, so the app carries no codecs. Windows 7 has no GPU video path for apps like this one, so it decodes on the CPU, and exports larger than 1920×1088 are scaled down to fit its H.264 encoder.
+- On Linux (and on Windows when Media Foundation can't open a file), the app runs the **ffmpeg** command and passes raw frames through pipes.
 - Frames are decoded at 960 px wide and averaged down to one color per character cell. Each cell gets a glyph chosen by brightness, after a per-frame contrast stretch, painted over a soft glow of its own color.
 - Playback runs on a background thread and skips late frames, so the window stays responsive even with 4K files.
 
@@ -44,7 +56,10 @@ The build writes `dist\AsciiVideoStudio.exe`.
 | `src/MainForm.cs` | The window and its controls |
 | `src/Player.cs` | Background playback thread |
 | `src/AsciiRenderer.cs` | Frame → ASCII image |
-| `src/VideoIO.cs` | Video reading and MP4 writing |
+| `src/VideoSource.cs` | Picks Media Foundation or FFmpeg |
+| `src/VideoIO.cs` | Video reading and MP4 writing (Media Foundation) |
+| `src/Export.cs` | MP4 export (Media Foundation) |
+| `src/FFmpeg.cs` | Video reading and MP4 export through ffmpeg |
 | `src/MediaFoundation.cs` | Media Foundation interop |
 | `tools/make_icon.py` | Draws the app icon |
 
