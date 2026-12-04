@@ -2,7 +2,7 @@
 
 **ASCII** is a tiny app that turns videos and images into colored ASCII art and exports the result as MP4 or PNG. It is one **~120 KB** `.exe` with no installer. The same file runs on Windows 7, 8, 10 and 11, and on Linux.
 
-![The app playing a video as ASCII](docs/screenshot.jpg)
+![The app playing a video as ASCII](docs/app.jpg)
 
 ![ASCII output: red hands with the background removed, a vivid eye, binary characters and Matrix green](docs/styles.jpg)
 
