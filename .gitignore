@@ -1,0 +1,11 @@
+# build output
+dist/
+build/
+
+# media
+*.mp4
+*.mov
+*.webm
+
+# python
+__pycache__/
