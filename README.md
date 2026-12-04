@@ -4,7 +4,7 @@
 
 ![The app playing a video as ASCII](docs/app.jpg)
 
-![ASCII output: red hands with the background removed, a vivid eye, binary characters and Matrix green](docs/styles.jpg)
+![ASCII output: red hands with the background removed, a vivid eye, a blue ASCII close-up and Matrix green](docs/styles2.jpg)
 
 ![Two hands reaching for each other, rendered as colored ASCII](docs/hands.jpg)
 
