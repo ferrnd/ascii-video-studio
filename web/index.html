@@ -168,6 +168,7 @@ Nothing is uploaded: everything runs in your browser.</div></div>
     <div class="row"><label class="chk"><input type="checkbox" id="paint">Paint subject</label><button class="btn color" id="paintB"><span></span>...<input type="color" id="paintc"></button></div>
    </fieldset>
    <fieldset><legend>Export</legend>
+    <div class="row"><span>Speed:</span><select id="speed"><option value="0.25">0.25x</option><option value="0.5">0.5x</option><option value="0.75">0.75x</option><option value="1">1x (normal)</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="2">2x</option><option value="3">3x</option></select></div>
     <div class="row"><span>Format:</span><select id="fmt"><option value="video">Video</option><option value="gif">GIF animation</option></select></div>
     <div class="row"><span>Length:</span><select id="len"><option>Whole video</option></select></div>
     <label class="chk"><input type="checkbox" id="audio">Include audio</label>
@@ -185,7 +186,7 @@ const $=id=>document.getElementById(id);
 const CW=6,CH=11,DEF=" .:-=+*xoX#%@";
 const PRESETS=[DEF," 01"," \u2591\u2592\u2593\u2588"," .'`^\",:;Il!i><~+_-?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$"];
 const STYLE_NAMES=["vivid","original","matrix","bw","custom"];
-const DEFAULTS={cols:240,style:0,glow:true,bg:0,bgc:"#2a0050",tol:60,paint:false,paintc:"#ff1a1a",chars:DEF,dark:"#003b2f",bright:"#00ffd0",keep:false};
+const DEFAULTS={cols:240,style:0,glow:true,bg:0,bgc:"#2a0050",tol:60,paint:false,paintc:"#ff1a1a",chars:DEF,dark:"#003b2f",bright:"#00ffd0",keep:false,speed:1};
 let S={...DEFAULTS};
 const vid=$("vid"),out=$("out"),octx=out.getContext("2d");
 let loaded=false,name="",paused=false,limit=Infinity,exporting=null,isImage=false,dirty=false;
@@ -280,7 +281,7 @@ function loop(){
   else if(loaded&&isImage){if(dirty){dirty=false;render();tick()}}
   else if(loaded&&isGif){
     const now=performance.now();
-    if(!paused){gifT+=(now-gifClock)/1000;
+    if(!paused){gifT+=(now-gifClock)/1000*S.speed;
       if(lastT<limit&&gifT>=limit)gifT=0;
       if(gifT>=gif.dur)gifT%=gif.dur;
       lastT=gifT}
@@ -392,13 +393,13 @@ function applyDefaults(){
   S={...DEFAULTS};
   $("cols").value=S.cols;$("glow").checked=S.glow;$("bg"+S.bg).checked=true;$("bgc").value=S.bgc;$("tol").value=S.tol;
   $("paint").checked=S.paint;$("paintc").value=S.paintc;$("chars").value=S.chars;$("preset").value="Classic";
-  $("dark").value=S.dark;$("bright").value=S.bright;$("keep").checked=S.keep;$("audio").checked=true;
+  $("dark").value=S.dark;$("bright").value=S.bright;$("keep").checked=S.keep;$("audio").checked=true;$("speed").value=String(S.speed);
   syncUi();
 }
 function read(){
   S.cols=+$("cols").value;S.glow=$("glow").checked;S.bg=+document.querySelector("input[name=bg]:checked").value;
   S.bgc=$("bgc").value;S.tol=+$("tol").value;S.paint=$("paint").checked;S.paintc=$("paintc").value;
-  S.chars=$("chars").value;S.dark=$("dark").value;S.bright=$("bright").value;S.keep=$("keep").checked;
+  S.chars=$("chars").value;S.dark=$("dark").value;S.bright=$("bright").value;S.keep=$("keep").checked;S.speed=+$("speed").value;
   syncUi();
 }
 function syncUi(){
@@ -411,12 +412,13 @@ function syncUi(){
   $("customThumb").style.color=S.keep?"#ff7a1a":S.bright;
   let c="ascii";
   if(loaded){c=`ascii "${name}" --cols ${S.cols} --style ${STYLE_NAMES[S.style]}`;
-    if(S.bg===1)c+=" --bg remove";if(S.bg===2)c+=" --bg "+S.bgc;if(S.paint)c+=" --paint "+S.paintc;if(!S.glow)c+=" --no-glow"}
+    if(S.bg===1)c+=" --bg remove";if(S.bg===2)c+=" --bg "+S.bgc;if(S.paint)c+=" --paint "+S.paintc;if(!S.glow)c+=" --no-glow";if(S.speed!==1)c+=" --speed "+S.speed+"x"}
+  vid.playbackRate=S.speed;
   $("cmd").firstChild.textContent="C:\\> "+c;
   if(paused&&loaded)render();
   dirty=true;
 }
-for(const id of ["cols","glow","bg0","bg1","bg2","tol","paint","keep"])$(id).addEventListener("input",read);
+for(const id of ["cols","glow","bg0","bg1","bg2","tol","paint","keep","speed"])$(id).addEventListener("input",read);
 for(const id of ["bgc","paintc","dark","bright"])$(id).addEventListener("input",read);   // live while picking
 $("styles").onclick=e=>{const st=e.target.closest(".st");if(st){S.style=+st.dataset.i;syncUi()}};
 $("preset").onchange=()=>{const i=$("preset").selectedIndex;if(i<PRESETS.length){$("chars").value=PRESETS[i];read()}};
@@ -472,7 +474,7 @@ async function exportGif(){
   const wasPaused=paused;if(!isGif)vid.pause();
   const times=[];
   if(isGif){for(const x of gif.times)if(x<end)times.push(x)}
-  else for(let x=0;x<end;x+=1/fps)times.push(x);
+  else for(let x=0;x<end;x+=S.speed/fps)times.push(x);   // at most 15 fps in the exported time
   let w=null,prev=null,prevT=0,frames=0;
   const next=x=>new Promise(res=>{if(isGif){gifIdx=frameAt(x);res()}else{vid.onseeked=()=>{vid.onseeked=null;res()};vid.currentTime=x}});
   for(let i=0;i<times.length;i++){
@@ -480,14 +482,14 @@ async function exportGif(){
     await next(times[i]);render();tick();
     const data=octx.getImageData(0,0,out.width,out.height).data;
     if(!w)w=new GifWriter(out.width,out.height);
-    if(prev)w.frame(prev,Math.round((times[i]-prevT)*100));
+    if(prev)w.frame(prev,Math.round((times[i]-prevT)*100/S.speed));
     prev=data;prevT=times[i];frames++;
     $("msg").textContent="Exporting GIF... frame "+(i+1)+" / "+times.length;
     $("prog").firstChild.style.width=((i+1)/times.length*100)+"%";
     await new Promise(r=>setTimeout(r));
   }
   const cancelled=exporting.cancel;
-  if(prev&&!cancelled)w.frame(prev,Math.round((isGif?(times.length<gif.times.length?gif.times[times.length]:gif.dur):end)*100-prevT*100)||7);
+  if(prev&&!cancelled)w.frame(prev,Math.round(((isGif?(times.length<gif.times.length?gif.times[times.length]:gif.dur):end)-prevT)*100/S.speed)||7);
   exporting=null;setExporting(false);
   if(isGif){gifT=0;gifClock=performance.now()}else{vid.currentTime=0;if(!wasPaused)vid.play()}
   if(cancelled||!prev){status("Export cancelled.");return}
