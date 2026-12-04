@@ -308,7 +308,7 @@ namespace AsciiVideoStudio
                 encoder.Dispose();
                 if (code != 0) return "Export failed: " + log.LastError();
                 string note = withAudio && !r.HasAudio ? " (the video has no audio)" : "";
-                return string.Format("Saved {0} — {1} frames, {2}×{3}{4}", Path.GetFileName(path), index, w, h, note);
+                return string.Format("Saved {0} - {1} frames, {2}x{3}{4}", Path.GetFileName(path), index, w, h, note);
             }
         }
     }

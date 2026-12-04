@@ -63,7 +63,7 @@ namespace AsciiVideoStudio
                 if (cancelled) { TryDelete(path); return "Export cancelled."; }
                 string note = withAudio && !r.HasAudio ? " (the video has no audio)" : "";
                 if (scaler != null) { w = scaler.Width; h = scaler.Height; }
-                return string.Format("Saved {0} — {1} frames, {2}×{3}{4}", Path.GetFileName(path), index, w, h, note);
+                return string.Format("Saved {0} - {1} frames, {2}x{3}{4}", Path.GetFileName(path), index, w, h, note);
             }
         }
 
