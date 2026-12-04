@@ -80,7 +80,22 @@ select{width:135px;appearance:none;padding-right:20px;background:var(--field) ur
 .status .prog{width:200px;height:13px;background:var(--field);border:1px solid #686868;padding:1px;display:none}
 .prog i{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,#2bd02f 0 6px,transparent 6px 8px)}
 .hide{display:none!important}
-@media (max-width:760px){.main{flex-direction:column;overflow:auto}.side{width:auto;border-left:0;border-top:1px solid var(--edge);overflow:visible}.left{min-height:60vh}}
+@media (max-width:760px){
+html,body{height:auto;overflow:auto;font-size:13px}
+#win{position:static;min-height:100vh;min-height:100dvh}
+.main{flex-direction:column;flex:none}
+.left{padding:6px 4px}
+.screen{flex:none;aspect-ratio:16/10;min-height:180px}
+.side{width:auto;border-left:0;border-top:1px solid var(--edge);overflow:visible;padding:8px 6px}
+.tools{flex-wrap:wrap}.tool{padding:6px 8px}
+.sep{display:none}
+.menu>div>span{padding:6px 10px}.drop div{padding:9px 16px}
+.chk input{width:16px;height:16px}
+.status{position:sticky;bottom:0;height:auto;min-height:22px}
+.status div:not(.msg):not(.prog){display:none}.status .prog{width:90px}
+.status .msg{min-width:0}
+.empty{white-space:normal;padding:0 16px}
+}
 </style>
 </head>
 <body>
