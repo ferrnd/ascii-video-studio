@@ -1,111 +1,245 @@
+// The main window: menu, toolbar, terminal preview with a seek bar, a side panel of
+// grouped settings, and the status bar. Everything uses the XP look from Xp.cs.
+
 using System;
 using System.Drawing;
-using System.Drawing.Drawing2D;
-using System.Drawing.Imaging;
 using System.IO;
 using System.Threading;
 using System.Windows.Forms;
 
 namespace AsciiVideoStudio
 {
-    sealed class MainForm : Form
+    sealed class MainForm : XpForm
     {
         public const int DecodeWidth = 960;   // frames are decoded at this width; plenty for 320 columns
         static readonly int[] Durations = { 10, 30, 60, 120, 300, 600 };
+        static readonly string[] StyleNames = { "vivid", "original", "matrix", "bw", "custom" };
 
-        // controls
-        readonly Button openButton = new Button { Text = "Open video...", AutoSize = true };
-        readonly TrackBar columns = new TrackBar { Minimum = 60, Maximum = 320, TickStyle = TickStyle.None, Width = 140 };
-        readonly Label columnsLabel = new Label { AutoSize = true };
-        readonly ComboBox style = Combo("Vivid color", "Original color", "Matrix", "Black & white");
-        readonly CheckBox glow = new CheckBox { Text = "Glow", AutoSize = true };
-        readonly ComboBox background = Combo("Normal background", "Remove background", "Solid background");
-        readonly Button backgroundColor = ColorButton();
-        readonly TrackBar tolerance = new TrackBar { Minimum = 10, Maximum = 160, TickStyle = TickStyle.None, Width = 110 };
-        readonly Label toleranceLabel = new Label { AutoSize = true };
-        readonly CheckBox recolor = new CheckBox { Text = "Recolor subject", AutoSize = true };
-        readonly Button recolorColor = ColorButton();
-        readonly ComboBox duration = Combo();
-        readonly CheckBox audio = new CheckBox { Text = "Include audio", AutoSize = true };
-        readonly Button exportButton = new Button { Text = "Export MP4...", AutoSize = true };
-        readonly Label status = new Label { Dock = DockStyle.Bottom, Height = 26, ForeColor = Color.Gray, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(6, 0, 0, 0) };
-        readonly Preview preview = new Preview();
+        // character presets for the Custom style (darkest first)
+        static readonly string[] PresetNames = { "Classic", "Binary 01", "Blocks", "Dense", "My own" };
+        static readonly string[] Presets = {
+            AsciiRenderer.DefaultChars,
+            " 01",
+            " ░▒▓█",
+            " .'`^\",:;Il!i><~+_-?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$",
+        };
 
-        // state
+        readonly ToolStripMenuItem menuExport = new ToolStripMenuItem("&Export MP4...") { ShortcutKeys = Keys.Control | Keys.E };
+        readonly ToolStripMenuItem menuPause = new ToolStripMenuItem("&Pause") { ShortcutKeyDisplayString = "Space" };
+        readonly ToolStripButton toolPause = new ToolStripButton("Pause", Icons.Play(true));
+        readonly ToolStripButton toolExport = new ToolStripButton("Export MP4", Icons.Film());
+
+        readonly TerminalView terminal = new TerminalView();
+        readonly XpSlider seek = new XpSlider(0, 100, 0) { Enabled = false };
+        readonly Label timeNow = XpRow.Label("0:00"), timeEnd = XpRow.Label("0:00");
+
+        readonly XpSlider columns = new XpSlider(60, 320, 240);
+        readonly Label columnsValue = XpRow.Label("240");
+        readonly StyleList style = new StyleList();
+        readonly XpButton darkInk = XpButton.ForColor(), brightInk = XpButton.ForColor();
+        readonly XpCombo charsPreset = new XpCombo(110);
+        readonly XpTextBox chars = new XpTextBox(Xp.Mono);
+        readonly XpCheck keepColors = new XpCheck("Keep video colors");
+        readonly XpCheck glow = new XpCheck("Glow behind letters");
+        readonly XpCheck bgKeep = new XpCheck("Keep original", true), bgRemove = new XpCheck("Remove (black)", true), bgSolid = new XpCheck("Solid color", true);
+        readonly XpButton bgColor = XpButton.ForColor();
+        readonly XpSlider tolerance = new XpSlider(10, 160, 60);
+        readonly Label toleranceValue = XpRow.Label("60");
+        readonly XpCheck paint = new XpCheck("Paint subject");
+        readonly XpButton paintColor = XpButton.ForColor();
+        readonly XpCombo length = new XpCombo(135);
+        readonly XpCheck audio = new XpCheck("Include audio");
+        readonly XpButton export = new XpButton("Export MP4...") { IsDefault = true, Height = 26, Icon = Icons.Film() };
+        readonly XpStatusBar status = new XpStatusBar();
+
+        Control[] customRows, toleranceRows;
+        readonly Panel side = new Panel { Dock = DockStyle.Right, Width = 246, BackColor = Xp.Face, AutoScroll = true };
+        readonly XpGroup previewGroup = new XpGroup("Preview") { AutoHeight = false };
+        readonly XpRow seekRow;
+
         readonly RenderSettings settings = new RenderSettings();
         Player player;
         string videoPath;
         CancellationTokenSource exportCancel;
-        bool loadingSettings;
+        bool loading;
+        readonly System.Windows.Forms.Timer clock = new System.Windows.Forms.Timer { Interval = 150 };
 
         public MainForm()
         {
             Text = "ASCII";
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }   // not available everywhere (Mono)
-            BackColor = Color.FromArgb(17, 17, 17);
-            ForeColor = Color.Gainsboro;
-            ClientSize = new Size(1280, 800);
-            MinimumSize = new Size(900, 500);
+            Font = Xp.Ui;
+            ClientSize = new Size(1180, 780);
+            MinimumSize = new Size(900, 620);
+            StartPosition = FormStartPosition.CenterScreen;
             AllowDrop = true;
             KeyPreview = true;
 
-            var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(6), WrapContents = true };
-            bar.Controls.AddRange(new Control[] {
-                openButton,
-                Caption("Columns"), columns, columnsLabel,
-                style, glow,
-                background, backgroundColor, Caption("Tolerance"), tolerance, toleranceLabel,
-                recolor, recolorColor,
-                Caption("Duration"), duration, audio,
-                exportButton,
-            });
-            foreach (Control c in bar.Controls) c.Margin = new Padding(4, 6, 4, 2);
-            Controls.Add(preview);
-            Controls.Add(bar);
-            Controls.Add(status);
+            // ----- menu and toolbar -----
+            var menu = new MenuStrip { Renderer = XpRenderer.Instance, Font = Xp.Ui, Padding = new Padding(2, 2, 0, 2) };
+            var file = new ToolStripMenuItem("&File");
+            file.DropDownItems.Add(new ToolStripMenuItem("&Open video...", null, (s, e) => OpenDialog()) { ShortcutKeys = Keys.Control | Keys.O });
+            file.DropDownItems.Add(menuExport);
+            file.DropDownItems.Add(new ToolStripSeparator());
+            file.DropDownItems.Add(new ToolStripMenuItem("E&xit", null, (s, e) => Close()));
+            var view = new ToolStripMenuItem("&View");
+            view.DropDownItems.Add(menuPause);
+            view.DropDownItems.Add(new ToolStripMenuItem("&Reset settings", null, (s, e) => ApplyDefaults()));
+            var help = new ToolStripMenuItem("&Help");
+            help.DropDownItems.Add(new ToolStripMenuItem("&About ASCII", null, (s, e) => About()));
+            menu.Items.AddRange(new ToolStripItem[] { file, view, help });
+            menuExport.Click += (s, e) => ExportClicked();
+            menuPause.Click += (s, e) => TogglePause();
 
-            openButton.Click += (s, e) => OpenDialog();
-            exportButton.Click += (s, e) => ExportClicked();
-            backgroundColor.Click += (s, e) => PickColor(backgroundColor);
-            recolorColor.Click += (s, e) => PickColor(recolorColor);
-            foreach (var c in new Control[] { columns, style, glow, background, tolerance, recolor })
-                Hook(c);
-            preview.Click += (s, e) => TogglePause();
-            KeyDown += (s, e) => { if (e.KeyCode == Keys.Space) { TogglePause(); e.Handled = true; } };
-            DragEnter += (s, e) => e.Effect = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
-            DragDrop += (s, e) => { var files = (string[])e.Data.GetData(DataFormats.FileDrop); if (files.Length > 0) LoadVideo(files[0]); };
-            duration.SelectedIndexChanged += (s, e) => { if (player != null) player.Limit = Limit; };
+            var tools = new ToolStrip { Renderer = XpRenderer.Instance, GripStyle = ToolStripGripStyle.Hidden, Font = Xp.Ui, Padding = new Padding(4, 2, 4, 2), ImageScalingSize = new Size(20, 20) };
+            var toolOpen = new ToolStripButton("Open video", Icons.Folder(), (s, e) => OpenDialog());
+            var toolReset = new ToolStripButton("Reset settings", Icons.Reset(), (s, e) => ApplyDefaults());
+            foreach (var b in new[] { toolOpen, toolPause, toolReset, toolExport })
+            {
+                b.DisplayStyle = ToolStripItemDisplayStyle.ImageAndText;
+                b.ImageScaling = ToolStripItemImageScaling.None;
+                b.Padding = new Padding(3, 2, 3, 2);
+            }
+            toolPause.Click += (s, e) => TogglePause();
+            toolExport.Click += (s, e) => ExportClicked();
+            tools.Items.AddRange(new ToolStripItem[] { toolOpen, new ToolStripSeparator(), toolPause, toolReset, new ToolStripSeparator(), toolExport });
+
+            // ----- preview -----
+            seekRow = new XpRow(timeNow, timeEnd) { Height = 22 };
+            seekRow.Controls.Add(seek);
+            seekRow.Layout += (s, e) => seek.SetBounds(timeNow.Width + 8, 0, seekRow.Width - timeNow.Width - timeEnd.Width - 16, 22);
+            previewGroup.Controls.Add(terminal);
+            previewGroup.Controls.Add(seekRow);
+            previewGroup.Layout += (s, e) =>
+            {
+                int w = previewGroup.Width - 18;
+                seekRow.SetBounds(9, previewGroup.Height - 32, w, 22);
+                terminal.SetBounds(9, 20, w, previewGroup.Height - 20 - 38);
+            };
+            terminal.Click += (s, e) => TogglePause();
+            seek.Released += (s, e) => { if (player != null) player.Seek(seek.Value / 10.0); };
+            var body = new Panel { Dock = DockStyle.Fill, BackColor = Xp.Face, Padding = new Padding(8, 6, 8, 8) };
+            previewGroup.Dock = DockStyle.Fill;
+            body.Controls.Add(previewGroup);
+
+            // ----- settings panel -----
+            var detail = new XpGroup("Detail");
+            detail.Add(new XpRow(XpRow.Label("Columns:"), columnsValue));
+            detail.Add(columns);
+            detail.Add(new XpRow(XpRow.Label("Less detail", Color.DimGray), XpRow.Label("More detail", Color.DimGray)));
+
+            var look = new XpGroup("Style");
+            look.Add(style);
+            var darkRow = look.Add(new XpRow(XpRow.Label("Dark ink:"), darkInk));
+            var brightRow = look.Add(new XpRow(XpRow.Label("Bright ink:"), brightInk));
+            var charsRow = look.Add(new XpRow(XpRow.Label("Characters:"), charsPreset));
+            look.Add(chars);
+            look.Add(keepColors);
+            look.Add(glow);
+            customRows = new Control[] { darkRow, brightRow, charsRow, chars, keepColors };
+            foreach (var n in PresetNames) charsPreset.Items.Add(n);
+
+            var background = new XpGroup("Background");
+            background.Add(bgKeep);
+            background.Add(bgRemove);
+            background.Add(new XpRow(bgSolid, bgColor));
+            var tolRow = background.Add(new XpRow(XpRow.Label("Sensitivity:"), toleranceValue));
+            background.Add(tolerance);
+            toleranceRows = new Control[] { tolRow, tolerance };
+
+            var subject = new XpGroup("Subject");
+            subject.Add(new XpRow(paint, paintColor));
+
+            var output = new XpGroup("Export");
+            output.Add(new XpRow(XpRow.Label("Length:"), length));
+            output.Add(audio);
+            output.Add(export);
+
+            var groups = new XpGroup[] { detail, look, background, subject, output };
+            foreach (var g in groups) side.Controls.Add(g);
+            side.Layout += (s, e) =>
+            {
+                int y = 8 - side.VerticalScroll.Value, w = side.ClientSize.Width - 17;
+                foreach (var g in groups) { g.SetBounds(9, y, w, g.Height); y += g.Height + 8; }
+                side.AutoScrollMinSize = new Size(0, y + side.VerticalScroll.Value);
+            };
+            side.Paint += (s, e) => { using (var p = new Pen(Xp.Edge)) e.Graphics.DrawLine(p, 0, 0, 0, side.Height); };
+            foreach (var g in groups) g.SizeChanged += (s, e) => side.PerformLayout();
+
+            Controls.Add(body);
+            Controls.Add(side);
+            Controls.Add(status);
+            Controls.Add(tools);
+            Controls.Add(menu);
+            if (TitleBar != null) Controls.Add(TitleBar);
+            MainMenuStrip = menu;
+
+            // ----- events -----
+            foreach (var b in new[] { darkInk, brightInk, bgColor, paintColor })
+            {
+                var button = b;
+                button.Click += (s, e) => PickColor(button);
+            }
+            columns.ValueChanged += Changed;
+            tolerance.ValueChanged += Changed;
+            style.SelectedChanged += Changed;
+            foreach (var c in new[] { keepColors, glow, paint }) c.CheckedChanged += Changed;
+            var radios = new[] { bgKeep, bgRemove, bgSolid };
+            foreach (var r in radios)
+            {
+                var radio = r;
+                radio.CheckedChanged += (s, e) =>
+                {
+                    if (radio.Checked) foreach (var o in radios) if (o != radio) o.Checked = false;
+                    Changed(s, e);
+                };
+            }
+            charsPreset.SelectedIndexChanged += (s, e) =>
+            {
+                if (loading || charsPreset.SelectedIndex >= Presets.Length) return;
+                loading = true;
+                chars.Box.Text = Presets[charsPreset.SelectedIndex];
+                loading = false;
+                ReadSettings();
+            };
+            chars.Box.TextChanged += (s, e) =>
+            {
+                if (loading) return;
+                int i = Array.IndexOf(Presets, chars.Box.Text);
+                loading = true;
+                charsPreset.SelectedIndex = i >= 0 ? i : PresetNames.Length - 1;
+                loading = false;
+                ReadSettings();
+            };
+            length.SelectedIndexChanged += (s, e) => { if (player != null) player.Limit = Limit; };
+            export.Click += (s, e) => ExportClicked();
+            KeyDown += (s, e) =>
+            {
+                if (e.KeyCode == Keys.Space && !chars.Box.Focused) { TogglePause(); e.Handled = e.SuppressKeyPress = true; }
+            };
+            foreach (Control c in new Control[] { this, terminal, body, previewGroup, side })
+            {
+                c.AllowDrop = true;
+                c.DragEnter += (s, e) => e.Effect = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+                c.DragDrop += (s, e) => { var files = (string[])e.Data.GetData(DataFormats.FileDrop); if (files.Length > 0) LoadVideo(files[0]); };
+            }
+            clock.Tick += (s, e) => Tick();
+            clock.Start();
 
             ApplyDefaults();
-            SetStatus("Open a video or drop one onto the window.");
+            SetStatus("Ready");
+            UpdateFields();
         }
 
-        // ---------- controls ----------
+        // ---------- settings ----------
 
-        static Label Caption(string text) { return new Label { Text = text, AutoSize = true, Padding = new Padding(0, 4, 0, 0) }; }
+        void Changed(object sender, EventArgs e) { if (!loading) ReadSettings(); }
 
-        static ComboBox Combo(params string[] items)
-        {
-            var c = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 140 };
-            c.Items.AddRange(items);
-            return c;
-        }
-
-        static Button ColorButton() { return new Button { Width = 28, Height = 23, FlatStyle = FlatStyle.Flat, Text = "" }; }
-
-        void Hook(Control c)
-        {
-            EventHandler changed = (s, e) => { if (!loadingSettings) ReadSettings(); };
-            if (c is TrackBar) ((TrackBar)c).ValueChanged += changed;
-            else if (c is ComboBox) ((ComboBox)c).SelectedIndexChanged += changed;
-            else if (c is CheckBox) ((CheckBox)c).CheckedChanged += changed;
-        }
-
-        void PickColor(Button b)
+        void PickColor(XpButton b)
         {
             // the color applies live while dragging; the picker closes on a click elsewhere
-            var picker = new ColorPicker(b.BackColor);
-            picker.ColorChanged += c => { b.BackColor = c; ReadSettings(); };
+            var picker = new ColorPicker(b.Swatch);
+            picker.ColorChanged += c => { b.Swatch = c; b.Invalidate(); ReadSettings(); };
             picker.ShowBelow(b, this);
         }
 
@@ -113,44 +247,79 @@ namespace AsciiVideoStudio
         void ApplyDefaults()
         {
             var d = new RenderSettings();
-            loadingSettings = true;
+            loading = true;
             columns.Value = d.Columns;
-            style.SelectedIndex = (int)d.Style;
+            style.Selected = (int)d.Style;
+            darkInk.Swatch = d.DarkInk;
+            brightInk.Swatch = d.BrightInk;
+            chars.Box.Text = d.Characters;
+            charsPreset.SelectedIndex = 0;
+            keepColors.Checked = d.KeepColors;
             glow.Checked = d.Glow;
-            background.SelectedIndex = (int)d.Background;
-            backgroundColor.BackColor = d.BackgroundColor;
+            bgKeep.Checked = d.Background == Background.Normal;
+            bgRemove.Checked = d.Background == Background.Remove;
+            bgSolid.Checked = d.Background == Background.Solid;
+            bgColor.Swatch = d.BackgroundColor;
             tolerance.Value = d.Tolerance;
-            recolor.Checked = d.Recolor;
-            recolorColor.BackColor = d.RecolorColor;
+            paint.Checked = d.Recolor;
+            paintColor.Swatch = d.RecolorColor;
             audio.Checked = true;
-            loadingSettings = false;
+            loading = false;
+            foreach (Control c in side.Controls) c.Invalidate(true);
             ReadSettings();
         }
 
         void ReadSettings()
         {
             settings.Columns = columns.Value;
-            settings.Style = (Style)Math.Max(0, style.SelectedIndex);
+            settings.Style = (Style)style.Selected;
+            settings.DarkInk = darkInk.Swatch;
+            settings.BrightInk = brightInk.Swatch;
+            settings.Characters = chars.Box.Text;
+            settings.KeepColors = keepColors.Checked;
             settings.Glow = glow.Checked;
-            settings.Background = (Background)Math.Max(0, background.SelectedIndex);
-            settings.BackgroundColor = backgroundColor.BackColor;
+            settings.Background = bgSolid.Checked ? Background.Solid : bgRemove.Checked ? Background.Remove : Background.Normal;
+            settings.BackgroundColor = bgColor.Swatch;
             settings.Tolerance = tolerance.Value;
-            settings.Recolor = recolor.Checked;
-            settings.RecolorColor = recolorColor.BackColor;
-            columnsLabel.Text = columns.Value.ToString();
-            toleranceLabel.Text = tolerance.Value.ToString();
-            bool keyed = settings.Background != Background.Normal || settings.Recolor;
-            tolerance.Enabled = keyed;
-            backgroundColor.Visible = settings.Background == Background.Solid;
-            recolorColor.Visible = settings.Recolor;
+            settings.Recolor = paint.Checked;
+            settings.RecolorColor = paintColor.Swatch;
+
+            columnsValue.Text = columns.Value.ToString();
+            toleranceValue.Text = tolerance.Value.ToString();
+            style.CustomInk = settings.KeepColors ? Xp.Hex(0xFF7A1A) : settings.BrightInk;
+            style.Invalidate();
+            bool custom = settings.Style == Style.Custom, keyed = settings.Background != Background.Normal || settings.Recolor;
+            foreach (var c in customRows) c.Visible = custom;
+            foreach (var c in toleranceRows) c.Visible = keyed;
+            bgColor.Enabled = settings.Background == Background.Solid;
+            paintColor.Enabled = settings.Recolor;
+            darkInk.Enabled = !settings.KeepColors;
+            brightInk.Enabled = !settings.KeepColors;
+            side.PerformLayout();
+            UpdateCommand();
             if (player != null) player.Update(settings);
         }
+
+        // the terminal's command line mirrors the settings
+        void UpdateCommand()
+        {
+            if (videoPath == null) { terminal.Command = "ascii"; terminal.Invalidate(); return; }
+            string cmd = "ascii \"" + Path.GetFileName(videoPath) + "\" --cols " + settings.Columns + " --style " + StyleNames[(int)settings.Style];
+            if (settings.Background == Background.Remove) cmd += " --bg remove";
+            if (settings.Background == Background.Solid) cmd += " --bg " + Hex(settings.BackgroundColor);
+            if (settings.Recolor) cmd += " --paint " + Hex(settings.RecolorColor);
+            if (!settings.Glow) cmd += " --no-glow";
+            terminal.Command = cmd;
+            terminal.Invalidate();
+        }
+
+        static string Hex(Color c) { return string.Format("#{0:x2}{1:x2}{2:x2}", c.R, c.G, c.B); }
 
         // ---------- video ----------
 
         void OpenDialog()
         {
-            using (var dlg = new OpenFileDialog { Filter = "Videos|*.mp4;*.mov;*.m4v;*.avi;*.wmv;*.mkv|All files|*.*" })
+            using (var dlg = new OpenFileDialog { Filter = "Videos|*.mp4;*.mov;*.m4v;*.avi;*.wmv;*.mkv;*.webm|All files|*.*" })
                 if (dlg.ShowDialog(this) == DialogResult.OK) LoadVideo(dlg.FileName);
         }
 
@@ -159,11 +328,14 @@ namespace AsciiVideoStudio
         void LoadVideo(string path)
         {
             if (exportCancel != null) { SetStatus("Wait for the export to finish."); return; }
+            SetStatus("Opening " + Path.GetFileName(path) + "...");
+            status.Refresh();
             Player next;
             try { next = new Player(path, DecodeWidth, new RenderSettings()); }
             catch (Exception ex)
             {
-                MessageBox.Show(this, "Could not open this video.\n\n" + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                SetStatus("Ready");
+                MessageBox.Show(this, "This video can't be opened.\n\n" + ex.Message, "ASCII", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             if (player != null) player.Dispose();
@@ -171,39 +343,91 @@ namespace AsciiVideoStudio
             videoPath = path;
             ApplyDefaults();   // every new video starts from the default settings
             player = next;
-            var reader = player.Reader;
-            preview.Player = player;
-            player.FrameReady += () => { try { preview.BeginInvoke((Action)preview.Invalidate); } catch (InvalidOperationException) { } };
+            terminal.Player = player;
+            player.FrameReady += () => { try { terminal.BeginInvoke((Action)terminal.Invalidate); } catch (InvalidOperationException) { } };
             FillDurations();
-            Text = Path.GetFileName(path) + " - ASCII";
-            SetStatus(string.Format("{0} | {1} | {2:0.##} fps - click the picture or press Space to pause",
-                Path.GetFileName(path), reader.Duration > 0 ? reader.Duration.ToString("0.#") + " s" : "unknown length", reader.Fps));
+            var reader = player.Reader;
+            seek.Enabled = reader.Duration > 0;
+            seek.Maximum = Math.Max(1, (int)(reader.Duration * 10));
+            seek.Value = 0;
+            timeEnd.Text = reader.Duration > 0 ? Time(reader.Duration) : "--:--";
+            seekRow.PerformLayout();
+            Text = "ASCII - " + Path.GetFileName(path);
+            UpdateCommand();
+            UpdateFields();
+            SetStatus("Ready");
         }
 
         void FillDurations()
         {
-            duration.Items.Clear();
-            double length = player.Reader.Duration;
+            length.Items.Clear();
+            double total = player.Reader.Duration;
             foreach (int d in Durations)
-                if (length <= 0 || d < length) duration.Items.Add(new DurationItem(d));
-            duration.Items.Add(new DurationItem(0, length));
-            int def = duration.Items.Count - 1;
-            for (int i = 0; i < duration.Items.Count; i++) if (((DurationItem)duration.Items[i]).Seconds == 30) def = i;
-            duration.SelectedIndex = def;
+                if (total <= 0 || d < total) length.Items.Add(new DurationItem(d));
+            length.Items.Add(new DurationItem(0, total));
+            int def = length.Items.Count - 1;
+            for (int i = 0; i < length.Items.Count; i++) if (((DurationItem)length.Items[i]).Seconds == 30) def = i;
+            length.SelectedIndex = -1;
+            length.SelectedIndex = def;
         }
 
         double Limit
         {
             get
             {
-                var item = duration.SelectedItem as DurationItem;
+                var item = length.SelectedItem as DurationItem;
                 return item == null || item.Seconds == 0 ? double.MaxValue : item.Seconds;
             }
         }
 
         void TogglePause()
         {
-            if (player != null) player.Paused = !player.Paused;
+            if (player == null) return;
+            player.Paused = !player.Paused;
+            bool playing = !player.Paused;
+            toolPause.Text = playing ? "Pause" : "Play";
+            toolPause.Image = Icons.Play(playing);
+            menuPause.Text = playing ? "&Pause" : "&Play";
+            Tick();
+        }
+
+        void Tick()
+        {
+            if (player == null) { terminal.StatusLeft = "[ READY ]"; terminal.StatusRight = ""; return; }
+            var r = player.Reader;
+            double pos = player.Position;
+            if (!seek.Dragging && seek.Enabled) seek.Value = (int)(pos * 10);
+            timeNow.Text = Time(seek.Dragging ? seek.Value / 10.0 : pos);
+            string left = exportCancel != null ? "[ EXPORTING ]" : player.Paused ? "[ PAUSED ]" : "[ PLAYING ]";
+            left += " " + Time(pos) + " / " + (r.Duration > 0 ? Time(r.Duration) : "--:--");
+            int cols = AsciiRenderer.ColumnsFor(settings.Columns, r.Width, r.Height);
+            string right = cols + "x" + AsciiRenderer.RowsFor(cols, r.Width, r.Height) + " @ " + r.Fps.ToString("0.##") + " fps";
+            if (left != terminal.StatusLeft || right != terminal.StatusRight)
+            {
+                terminal.StatusLeft = left; terminal.StatusRight = right;
+                terminal.Invalidate(new Rectangle(0, terminal.Height - TerminalView.Bar - 3, terminal.Width, TerminalView.Bar + 3));
+            }
+        }
+
+        static string Time(double s)
+        {
+            int t = (int)Math.Max(0, s);
+            return t >= 3600 ? string.Format("{0}:{1:00}:{2:00}", t / 3600, t / 60 % 60, t % 60) : string.Format("{0}:{1:00}", t / 60, t % 60);
+        }
+
+        void UpdateFields()
+        {
+            if (player == null) { status.Fields = new[] { "No video" }; status.Invalidate(); return; }
+            var r = player.Reader;
+            status.Fields = new[] { r.Width + "x" + r.Height + " decoded", r.Fps.ToString("0.##") + " fps", r.Duration > 0 ? r.Duration.ToString("0.#") + " s" : "unknown length" };
+            status.Invalidate();
+        }
+
+        void About()
+        {
+            MessageBox.Show(this, "ASCII " + typeof(MainForm).Assembly.GetName().Version.ToString(3) +
+                "\n\nTurns videos into colored ASCII art and exports MP4.\nhttps://github.com/ferrnd/ascii-video-studio",
+                "About ASCII", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         // ---------- export ----------
@@ -214,11 +438,7 @@ namespace AsciiVideoStudio
             if (player == null) { SetStatus("Open a video first."); return; }
 
             string path;
-            using (var dlg = new SaveFileDialog
-            {
-                Filter = "MP4 video|*.mp4",
-                FileName = Path.GetFileNameWithoutExtension(videoPath) + "_ascii.mp4",
-            })
+            using (var dlg = new SaveFileDialog { Filter = "MP4 video|*.mp4", FileName = Path.GetFileNameWithoutExtension(videoPath) + "_ascii.mp4" })
             {
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
                 path = dlg.FileName;
@@ -230,12 +450,14 @@ namespace AsciiVideoStudio
             string source = videoPath;
             exportCancel = new CancellationTokenSource();
             var token = exportCancel.Token;
-            exportButton.Text = "Cancel export";
-            openButton.Enabled = false;
-
+            SetExporting(true);
             var playing = player.Reader;
-            Action<double, double> progress = (done, end) =>
-                BeginInvoke((Action)(() => SetStatus(string.Format("Exporting... {0:0.0} / {1:0.0} s", done, end))));
+            Action<double, double> progress = (done, end) => BeginInvoke((Action)(() =>
+            {
+                status.Message = string.Format("Exporting... {0:0.0} / {1:0.0} s", done, end);
+                status.Progress = end > 0 && end < double.MaxValue ? done / end : 0;
+                status.Invalidate();
+            }));
 
             new Thread(() =>
             {
@@ -245,18 +467,28 @@ namespace AsciiVideoStudio
                 BeginInvoke((Action)(() =>
                 {
                     exportCancel = null;
-                    exportButton.Text = "Export MP4...";
-                    openButton.Enabled = true;
+                    SetExporting(false);
                     SetStatus(result);
                 }));
             }) { IsBackground = true }.Start();   // MTA by default, as Media Foundation needs
         }
 
-        void SetStatus(string text) { status.Text = text; }
+        void SetExporting(bool on)
+        {
+            export.Text = on ? "Cancel export" : "Export MP4...";
+            menuExport.Text = on ? "Cancel &export" : "&Export MP4...";
+            toolExport.Text = on ? "Cancel export" : "Export MP4";
+            status.Progress = on ? 0 : -1;
+            if (on) status.Message = "Exporting...";
+            status.Invalidate();
+        }
+
+        void SetStatus(string text) { status.Message = text; status.Invalidate(); }
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             if (exportCancel != null) exportCancel.Cancel();
+            clock.Stop();
             if (player != null) player.Dispose();
             base.OnFormClosing(e);
         }
@@ -273,44 +505,9 @@ namespace AsciiVideoStudio
                     int m = (int)(whole / 60), sec = (int)Math.Round(whole % 60);
                     text = whole <= 0 ? "Whole video" : "Whole video (" + (m > 0 ? m + " min " : "") + sec + " s)";
                 }
-                else text = seconds < 60 ? seconds + " s" : seconds / 60 + " min";
+                else text = seconds < 60 ? seconds + " seconds" : seconds / 60 + (seconds == 60 ? " minute" : " minutes");
             }
             public override string ToString() { return text; }
-        }
-    }
-
-    // Shows the player's current ASCII frame scaled to fit, centered on black.
-    sealed class Preview : Control
-    {
-        public Player Player;
-
-        public Preview()
-        {
-            Dock = DockStyle.Fill;
-            BackColor = Color.Black;
-            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
-        }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            e.Graphics.Clear(Color.Black);
-            var p = Player;
-            if (p == null)
-            {
-                TextRenderer.DrawText(e.Graphics, "Open or drop a video", Font, ClientRectangle,
-                    Color.DimGray, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-                return;
-            }
-            lock (p.Gate)
-            {
-                var img = p.Image;
-                if (img == null) return;
-                float scale = Math.Min((float)Width / img.Width, (float)Height / img.Height);
-                int w = (int)(img.Width * scale), h = (int)(img.Height * scale);
-                e.Graphics.InterpolationMode = scale < 1 ? InterpolationMode.Bilinear : InterpolationMode.NearestNeighbor;
-                e.Graphics.PixelOffsetMode = PixelOffsetMode.Half;
-                e.Graphics.DrawImage(img, (Width - w) / 2, (Height - h) / 2, w, h);
-            }
         }
     }
 }
