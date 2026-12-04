@@ -190,10 +190,12 @@ namespace AsciiVideoStudio
             MF.Release(buffer);
         }
 
-        public void Rewind()
+        public void Rewind() { Seek(0); }
+
+        public void Seek(double seconds)
         {
             Guid format = Guid.Empty;
-            var pos = new PropVariant { vt = 20, value = 0 };   // VT_I8, 100-ns units
+            var pos = new PropVariant { vt = 20, value = (long)(Math.Max(0, seconds) * 1e7) };   // VT_I8, 100-ns units
             reader.SetCurrentPosition(ref format, ref pos);
         }
 

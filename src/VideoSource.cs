@@ -25,6 +25,7 @@ namespace AsciiVideoStudio
         byte[] Frame { get; }          // last decoded frame
         bool ReadFrame(out long timestamp);   // 100-ns units; false at the end
         void Rewind();
+        void Seek(double seconds);
     }
 
     static class Media

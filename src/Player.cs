@@ -22,6 +22,10 @@ namespace AsciiVideoStudio
         volatile RenderSettings settings;
         volatile bool paused, dirty, stopping;
         double limit = double.MaxValue;
+        double seekTo = -1;
+        public volatile float Position;   // seconds, of the frame on screen
+
+        public void Seek(double seconds) { Interlocked.Exchange(ref seekTo, seconds); dirty = true; }
 
         // Opens the video on the player thread; throws if it can't be opened.
         public Player(string path, int decodeWidth, RenderSettings settings)
@@ -63,6 +67,8 @@ namespace AsciiVideoStudio
             while (!stopping)
             {
                 if (paused && !dirty) { Thread.Sleep(15); startTs = -1; continue; }
+                double seek = Interlocked.Exchange(ref seekTo, -1);
+                if (seek >= 0) { Reader.Seek(seek); startTs = -1; hasFrame = false; skipped = 0; }
 
                 if (!paused || !hasFrame)
                 {
@@ -74,6 +80,7 @@ namespace AsciiVideoStudio
                         if (!Reader.ReadFrame(out ts)) { Thread.Sleep(50); continue; }
                     }
                     hasFrame = true;
+                    Position = (float)(ts / 1e7);
                     if (startTs < 0) { startTs = ts; clock.Restart(); }
                     long due = ts - startTs, now = clock.Elapsed.Ticks;
                     if (now > due + frameTicks && skipped < 4 && !dirty) { skipped++; continue; }   // late: skip

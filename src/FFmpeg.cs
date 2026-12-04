@@ -147,7 +147,7 @@ namespace AsciiVideoStudio
             this.path = path;
             this.maxWidth = maxWidth;
             ReadInfo();
-            Start();
+            Start(0);
         }
 
         // "ffmpeg -i file" describes the file (and complains that no output was given)
@@ -193,7 +193,7 @@ namespace AsciiVideoStudio
 
         static int Gcd(int a, int b) { while (b != 0) { int t = a % b; a = b; b = t; } return a; }
 
-        void Start()
+        void Start(double from)
         {
             // constant frame rate, at most maxWidth wide, even size, BGRA
             string filter = string.Format(CultureInfo.InvariantCulture,
@@ -211,7 +211,8 @@ namespace AsciiVideoStudio
                     if (m.Success) { w = int.Parse(m.Groups[1].Value); h = int.Parse(m.Groups[2].Value); sized.Set(); }
                 }
             };
-            process = FFmpeg.Start("-hide_banner -nostdin -i " + FFmpeg.Quote(path) + " -map 0:v:0 -an -sn -vf \"" + filter +
+            string seek = from > 0 ? string.Format(CultureInfo.InvariantCulture, "-ss {0:0.###} ", from) : "";
+            process = FFmpeg.Start("-hide_banner -nostdin " + seek + "-i " + FFmpeg.Quote(path) + " -map 0:v:0 -an -sn -vf \"" + filter +
                                    "\" -f rawvideo -pix_fmt bgra -", false, true, log);
             output = process.StandardOutput.BaseStream;
             if (WaitHandle.WaitAny(new WaitHandle[] { sized, log.Done }, 20000) != 0 || w == 0)
@@ -221,7 +222,7 @@ namespace AsciiVideoStudio
             }
             Width = w; Height = h;
             if (Frame == null || Frame.Length != w * h * 4) Frame = new byte[w * h * 4];
-            index = 0;
+            index = (long)Math.Round(from * FpsNum / FpsDen);
         }
 
         public bool ReadFrame(out long timestamp)
@@ -239,10 +240,12 @@ namespace AsciiVideoStudio
             return true;
         }
 
-        public void Rewind()
+        public void Rewind() { Seek(0); }
+
+        public void Seek(double seconds)
         {
             FFmpeg.Kill(process);
-            Start();
+            Start(Math.Max(0, seconds));
         }
 
         public void Dispose() { FFmpeg.Kill(process); process = null; }
