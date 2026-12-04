@@ -13,7 +13,7 @@ $dist = Join-Path $PSScriptRoot 'dist'
 New-Item -ItemType Directory -Force $dist | Out-Null
 $exe = Join-Path $dist 'AsciiVideoStudio.exe'
 
-& $csc /nologo /optimize+ /unsafe /platform:anycpu /target:winexe "/out:$exe" "/win32icon:$src\icon.ico" `
+& $csc /nologo /codepage:65001 /optimize+ /unsafe /platform:anycpu /target:winexe "/out:$exe" "/win32icon:$src\icon.ico" `
     /r:System.Windows.Forms.dll /r:System.Drawing.dll (Get-ChildItem "$src\*.cs").FullName
 if ($LASTEXITCODE -ne 0) { throw 'compilation failed' }
 

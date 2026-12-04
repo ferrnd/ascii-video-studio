@@ -14,7 +14,7 @@ namespace AsciiVideoStudio
         static readonly int[] Durations = { 10, 30, 60, 120, 300, 600 };
 
         // controls
-        readonly Button openButton = new Button { Text = "Open videoâ€¦", AutoSize = true };
+        readonly Button openButton = new Button { Text = "Open video…", AutoSize = true };
         readonly TrackBar columns = new TrackBar { Minimum = 60, Maximum = 320, TickStyle = TickStyle.None, Width = 140 };
         readonly Label columnsLabel = new Label { AutoSize = true };
         readonly ComboBox style = Combo("Vivid color", "Original color", "Matrix", "Black & white");
@@ -27,7 +27,7 @@ namespace AsciiVideoStudio
         readonly Button recolorColor = ColorButton();
         readonly ComboBox duration = Combo();
         readonly CheckBox audio = new CheckBox { Text = "Include audio", AutoSize = true };
-        readonly Button exportButton = new Button { Text = "Export MP4â€¦", AutoSize = true };
+        readonly Button exportButton = new Button { Text = "Export MP4…", AutoSize = true };
         readonly Label status = new Label { Dock = DockStyle.Bottom, Height = 26, ForeColor = Color.Gray, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(6, 0, 0, 0) };
         readonly Preview preview = new Preview();
 
@@ -173,8 +173,8 @@ namespace AsciiVideoStudio
             preview.Player = player;
             player.FrameReady += () => { try { preview.BeginInvoke((Action)preview.Invalidate); } catch (InvalidOperationException) { } };
             FillDurations();
-            Text = Path.GetFileName(path) + " â€” ASCII Video Studio";
-            SetStatus(string.Format("{0} Â· {1} Â· {2:0.##} fps â€” click the picture or press Space to pause",
+            Text = Path.GetFileName(path) + " — ASCII Video Studio";
+            SetStatus(string.Format("{0} · {1} · {2:0.##} fps — click the picture or press Space to pause",
                 Path.GetFileName(path), reader.Duration > 0 ? reader.Duration.ToString("0.#") + " s" : "unknown length", reader.Fps));
         }
 
@@ -239,7 +239,7 @@ namespace AsciiVideoStudio
                 BeginInvoke((Action)(() =>
                 {
                     exportCancel = null;
-                    exportButton.Text = "Export MP4â€¦";
+                    exportButton.Text = "Export MP4…";
                     openButton.Enabled = true;
                     SetStatus(result);
                 }));
@@ -277,14 +277,14 @@ namespace AsciiVideoStudio
                         if (index % 10 == 0)
                         {
                             double done = ts / 1e7;
-                            BeginInvoke((Action)(() => SetStatus(string.Format("Exportingâ€¦ {0:0.0} / {1:0.0} s", done, end))));
+                            BeginInvoke((Action)(() => SetStatus(string.Format("Exporting… {0:0.0} / {1:0.0} s", done, end))));
                         }
                     }
                     writer.Finish();
                 }
                 if (cancelled) { TryDelete(path); return "Export cancelled."; }
                 string note = withAudio && !r.HasAudio ? " (the video has no audio)" : "";
-                return string.Format("Saved {0} â€” {1} frames, {2}Ã—{3}{4}", Path.GetFileName(path), index, w, h, note);
+                return string.Format("Saved {0} — {1} frames, {2}×{3}{4}", Path.GetFileName(path), index, w, h, note);
             }
         }
 
