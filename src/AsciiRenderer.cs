@@ -12,7 +12,7 @@ using System.Drawing.Text;
 
 namespace AsciiVideoStudio
 {
-    enum Style { Vivid, Original, Matrix, Mono }
+    enum Style { Vivid, Original, Matrix, Mono, Custom }
     enum Background { Normal, Remove, Solid }
 
     sealed class RenderSettings
@@ -26,15 +26,33 @@ namespace AsciiVideoStudio
         public bool Recolor;
         public Color RecolorColor = Color.FromArgb(255, 26, 26);
 
+        // Custom style: the characters (darkest first) and a two-color ink ramp
+        public string Characters = AsciiRenderer.DefaultChars;
+        public Color DarkInk = Color.FromArgb(0, 59, 47);
+        public Color BrightInk = Color.FromArgb(0, 255, 208);
+        public bool KeepColors;
+
         public RenderSettings Clone() { return (RenderSettings)MemberwiseClone(); }
     }
 
     sealed class AsciiRenderer
     {
         public const int CellW = 6, CellH = 11;
-        const string Chars = " .:-=+*xoX#%@";
+        public const string DefaultChars = " .:-=+*xoX#%@";
 
-        static readonly byte[][] Glyphs = BuildGlyphs();
+        static readonly System.Collections.Generic.Dictionary<string, byte[][]> glyphCache =
+            new System.Collections.Generic.Dictionary<string, byte[][]>();
+
+        // glyph coverage masks for a character set, built once per set
+        static byte[][] GlyphsFor(string chars)
+        {
+            lock (glyphCache)
+            {
+                byte[][] g;
+                if (!glyphCache.TryGetValue(chars, out g)) glyphCache[chars] = g = BuildGlyphs(chars);
+                return g;
+            }
+        }
 
         public int Cols, Rows, OutWidth, OutHeight;
         public byte[] Output;          // BGRA, OutWidth x OutHeight
@@ -47,7 +65,7 @@ namespace AsciiVideoStudio
 
         public void ResetKey() { key = null; }
 
-        static byte[][] BuildGlyphs()
+        static byte[][] BuildGlyphs(string Chars)
         {
             var glyphs = new byte[Chars.Length][];
             using (var bmp = new Bitmap(CellW, CellH, PixelFormat.Format32bppRgb))
@@ -171,7 +189,13 @@ namespace AsciiVideoStudio
             // 4. draw every cell
             int bgR = s.BackgroundColor.R, bgG = s.BackgroundColor.G, bgB = s.BackgroundColor.B;
             int tR = s.RecolorColor.R, tG = s.RecolorColor.G, tB = s.RecolorColor.B;
-            int last = Chars.Length - 1;
+            string chars = s.Style == Style.Custom && !string.IsNullOrEmpty(s.Characters) ? s.Characters : DefaultChars;
+            if (chars.Length == 1) chars = " " + chars;
+            byte[][] glyphs = GlyphsFor(chars);
+            int last = chars.Length - 1;
+            int dR = s.DarkInk.R, dG = s.DarkInk.G, dB = s.DarkInk.B;
+            int iR = s.BrightInk.R - dR, iG = s.BrightInk.G - dG, iB = s.BrightInk.B - dB;
+            bool vivid = s.Style == Style.Vivid || (s.Style == Style.Custom && s.KeepColors);
             for (int i = 0; i < 256; i++)   // brightness curves, indexed by the raw cell value
             {
                 float v = Math.Min(1f, Math.Max(0f, (i - lo) / span));
@@ -201,7 +225,8 @@ namespace AsciiVideoStudio
                             float sh = shade[vi], w = 60 * sh * sh * sh;
                             r = tR * sh + w; g = tG * sh + w; b = tB * sh + w;
                         }
-                        else if (s.Style == Style.Vivid)
+                        else if (s.Style == Style.Custom && !s.KeepColors) { r = dR + iR * v; g = dG + iG * v; b = dB + iB * v; }
+                        else if (vivid)
                         {
                             float mx = Math.Max(r, Math.Max(g, b)), mn = Math.Min(r, Math.Min(g, b)), avg = (mx + mn) / 2;
                             r = avg + (r - avg) * 1.6f; g = avg + (g - avg) * 1.6f; b = avg + (b - avg) * 1.6f;
@@ -215,8 +240,7 @@ namespace AsciiVideoStudio
                         int fr = (int)Clamp(r), fg = (int)Clamp(g), fb = (int)Clamp(b);
                         int gl = s.Glow ? (int)(256 * .28f * (.4f + .6f * v)) : 0;
                         int br = fr * gl >> 8, bg = fg * gl >> 8, bb = fb * gl >> 8;
-                        if (idx == 0) { Fill(cell, br, bg, bb); continue; }
-                        byte[] glyph = Glyphs[idx];
+                        byte[] glyph = glyphs[idx];
                         int gi = 0;
                         for (int y = 0; y < CellH; y++)
                         {
