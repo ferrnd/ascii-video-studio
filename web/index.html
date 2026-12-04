@@ -135,10 +135,10 @@ Nothing is uploaded: everything runs in your browser.</div></div>
      <div class="st" data-i="3"><div style="color:#ddd">@#</div><span>B&amp;W</span></div>
      <div class="st" data-i="4"><div id="customThumb" style="color:#00ffd0">@#</div><span>Custom</span></div>
     </div>
+    <div class="row"><span>Characters:</span><select id="preset"><option>Classic</option><option>Binary 01</option><option>Blocks</option><option>Dense</option><option>My own</option></select></div>
+    <input type="text" id="chars" spellcheck="false">
     <div class="row cust"><span>Dark ink:</span><button class="btn color" id="darkB"><span></span>...<input type="color" id="dark"></button></div>
     <div class="row cust"><span>Bright ink:</span><button class="btn color" id="brightB"><span></span>...<input type="color" id="bright"></button></div>
-    <div class="row cust"><span>Characters:</span><select id="preset"><option>Classic</option><option>Binary 01</option><option>Blocks</option><option>Dense</option><option>My own</option></select></div>
-    <input type="text" id="chars" class="cust" spellcheck="false">
     <label class="chk cust"><input type="checkbox" id="keep">Keep video colors</label>
     <label class="chk"><input type="checkbox" id="glow">Glow behind letters</label>
    </fieldset>
@@ -225,7 +225,7 @@ function render(){
   for(let t=0;t<256;t++){acc+=hist[t];if(acc<total*.02)lo=t;if(acc<total*top)hi=t}
   const span=Math.max(hi-lo,1);
   for(let i=0;i<256;i++){const v=Math.min(1,Math.max(0,(i-lo)/span));level[i]=v;bright[i]=70+185*Math.pow(v,.8);shade[i]=.4+.6*Math.pow(v,.7)}
-  let chars=S.style===4&&S.chars?S.chars:DEF;if([...chars].length===1)chars=" "+chars;
+  let chars=S.chars?S.chars:DEF;if([...chars].length===1)chars=" "+chars;
   const gl=glyphs(chars),last=gl.length-1;
   const [bgR,bgG,bgB]=hexRgb(S.bgc),[tR,tG,tB]=hexRgb(S.paintc),[dR,dG,dB]=hexRgb(S.dark),[eR,eG,eB]=hexRgb(S.bright);
   const vivid=S.style===0||(S.style===4&&S.keep);
