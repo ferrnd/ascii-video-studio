@@ -54,6 +54,7 @@ namespace AsciiVideoStudio
         // Must be called on the thread that will read from the source (an MTA thread).
         public static IVideoSource Open(string path, int maxWidth)
         {
+            if (ImageSource.IsImage(path)) return new ImageSource(path, maxWidth);
             if (MediaFoundation)
             {
                 try { return OpenMF(path, maxWidth); }
