@@ -1,4 +1,4 @@
-# Builds dist\AsciiVideoStudio.exe with the C# compiler that ships with Windows
+# Builds dist\ASCII.exe with the C# compiler that ships with Windows
 # (.NET Framework 4.x), so nothing needs to be installed.
 #
 #   powershell -ExecutionPolicy Bypass -File build.ps1
@@ -11,7 +11,7 @@ if (-not (Test-Path $csc)) { throw 'csc.exe (.NET Framework 4.x) not found' }
 $src = Join-Path $PSScriptRoot 'src'
 $dist = Join-Path $PSScriptRoot 'dist'
 New-Item -ItemType Directory -Force $dist | Out-Null
-$exe = Join-Path $dist 'AsciiVideoStudio.exe'
+$exe = Join-Path $dist 'ASCII.exe'
 
 & $csc /nologo /codepage:65001 /optimize+ /unsafe /platform:anycpu /target:winexe "/out:$exe" "/win32icon:$src\icon.ico" `
     /r:System.Windows.Forms.dll /r:System.Drawing.dll (Get-ChildItem "$src\*.cs").FullName

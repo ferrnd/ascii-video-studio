@@ -1,6 +1,6 @@
-# ASCII Video Studio
+# ASCII
 
-A tiny app that turns videos into colored ASCII art and exports the result as MP4. It is one **~75 KB** `.exe` with no installer. The same file runs on Windows 7, 8, 10 and 11, and on Linux.
+**ASCII** is a tiny app that turns videos into colored ASCII art and exports the result as MP4. It is one **~80 KB** `.exe` with no installer. The same file runs on Windows 7, 8, 10 and 11, and on Linux.
 
 ![The app playing a video as ASCII](docs/screenshot.jpg)
 
@@ -21,7 +21,7 @@ Every new video starts from the default settings. Click the picture or press Spa
 
 ## Download
 
-Get `AsciiVideoStudio.exe` from the [Releases](../../releases) page.
+Get `ASCII.exe` from the [Releases](../../releases) page.
 
 **Windows 7, 8, 8.1, 10 and 11**: run it. It needs .NET Framework 4, which Windows 8 and later include and Windows 7 gets from Windows Update. On "N" editions of Windows, install the Media Feature Pack or put `ffmpeg.exe` next to the app.
 
@@ -31,7 +31,7 @@ Get `AsciiVideoStudio.exe` from the [Releases](../../releases) page.
 sudo apt install mono-complete ffmpeg     # Debian, Ubuntu, Mint
 sudo dnf install mono-complete ffmpeg     # Fedora
 sudo pacman -S mono ffmpeg                # Arch
-mono AsciiVideoStudio.exe
+mono ASCII.exe
 ```
 
 ## How it works
@@ -49,7 +49,7 @@ The app is compiled with the C# compiler that comes with Windows (.NET Framework
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-The build writes `dist\AsciiVideoStudio.exe`.
+The build writes `dist\ASCII.exe`.
 
 | File | What it is |
 | --- | --- |
