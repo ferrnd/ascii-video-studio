@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ASCII</title>
+<meta name="description" content="Turn videos into colored ASCII art in your browser and export them. Nothing is uploaded.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect y='1' width='16' height='14' fill='black' stroke='white'/%3E%3Cpath d='M3 5l3 3-3 3M8 11h4' stroke='%2333ff33' stroke-width='1.6' fill='none'/%3E%3C/svg%3E">
+<style>
+:root{--face:#181818;--edge:#3a3a3a;--group:#464646;--legend:#78aaff;--field:#0a0a0a;--fedge:#5a5a5a;--fore:#e8e8e8;--dis:#646464;--sel:#316ac5;--green:#33ff33;--dim:#1c9c1c}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;font:11px Tahoma,Verdana,"DejaVu Sans",sans-serif;color:var(--fore);overflow:hidden}
+#win{position:absolute;inset:0;display:flex;flex-direction:column;background:#121212;border:1px solid #000}
+.title{height:30px;flex:none;display:flex;align-items:center;padding:0 5px 0 7px;background:linear-gradient(#6a6a6a 0,#3a3a3a 10%,#1a1a1a 45%,#0a0a0a 88%,#000);border-radius:7px 7px 0 0}
+.title b{font:bold 13px "Trebuchet MS",sans-serif;color:#fff;text-shadow:1px 1px #000;margin-left:6px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tbtn{width:21px;height:21px;border:1px solid #fff;border-radius:3px;margin-left:2px;background:linear-gradient(135deg,#5a5a5a,#1e1e1e);position:relative}
+.tbtn.x{background:linear-gradient(135deg,#e5795e,#c23a1a)}
+.tbtn.min:after{content:"";position:absolute;left:5px;bottom:5px;width:7px;height:3px;background:#fff}
+.tbtn.max:after{content:"";position:absolute;left:4px;top:4px;width:9px;height:9px;border:1px solid #fff;border-top-width:3px}
+.tbtn.x:before,.tbtn.x:after{content:"";position:absolute;left:9px;top:4px;width:2px;height:11px;background:#fff;transform:rotate(45deg)}
+.tbtn.x:after{transform:rotate(-45deg)}
+.bar{flex:none;display:flex;align-items:center;background:var(--face);border-bottom:1px solid var(--edge);margin:0 4px}
+.menu{padding:2px 2px;gap:0}
+.menu>div{position:relative}
+.menu>div>span{display:block;padding:3px 7px;cursor:default}
+.menu>div:hover>span,.menu>div.open>span{background:var(--sel);color:#fff}
+.drop{display:none;position:absolute;left:0;top:100%;min-width:190px;background:#202020;border:1px solid #4a4a4a;padding:2px;z-index:20;box-shadow:2px 2px 3px rgba(0,0,0,.5)}
+.menu>div.open .drop{display:block}
+.drop div{padding:4px 20px;display:flex;justify-content:space-between;gap:20px;cursor:default}
+.drop div:hover{background:var(--sel);color:#fff}
+.drop hr{border:0;border-top:1px solid var(--edge);margin:3px 2px}
+.drop i{font-style:normal;color:#aaa}.drop div:hover i{color:#fff}
+.tools{padding:3px 6px;gap:1px}
+.tool{display:flex;align-items:center;gap:4px;padding:3px 6px;border:1px solid transparent;border-radius:3px;cursor:default}
+.tool:hover{border-color:var(--edge);background:#333}
+.tool:active{background:#222}
+.sep{width:1px;height:22px;background:var(--edge);margin:0 3px}
+.main{flex:1;display:flex;min-height:0;margin:0 4px;background:var(--face)}
+.left{flex:1;min-width:0;padding:6px 8px 8px;display:flex}
+fieldset{border:1px solid var(--group);border-radius:4px;margin:0;padding:6px 9px 8px;min-width:0}
+legend{color:var(--legend);padding:0 2px}
+.pv{flex:1;display:flex;flex-direction:column;gap:8px}
+.term{flex:1;min-height:0;background:#000;border:2px inset #555;display:flex;flex-direction:column;font:11px "Lucida Console",Consolas,monospace;color:var(--green);cursor:pointer}
+.term .ln{height:17px;flex:none;padding:0 5px;display:flex;align-items:center;justify-content:space-between;white-space:nowrap;overflow:hidden}
+.term .ln.t{border-bottom:1px solid #0a3a0a}.term .ln.b{border-top:1px solid #0a3a0a;color:var(--dim)}
+.screen{flex:1;min-height:0;position:relative;margin:4px}
+.screen canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:none}
+.empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.6;white-space:pre}
+.seekrow{display:flex;align-items:center;gap:8px}
+.side{width:246px;flex:none;border-left:1px solid var(--edge);padding:8px 9px;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.side fieldset{display:flex;flex-direction:column;gap:5px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:21px}
+.muted{color:#777}
+.chk{display:flex;align-items:center;gap:5px;cursor:default;user-select:none;min-height:17px}
+.chk input{appearance:none;margin:0;width:13px;height:13px;border:1px solid #8c8c8c;background:linear-gradient(135deg,#1a1a1a,#3a3a3a);display:inline-grid;place-content:center;flex:none}
+.chk input[type=radio]{border-radius:50%}
+.chk:hover input{box-shadow:inset 0 0 0 2px #f8b330}
+.chk input[type=checkbox]:checked:after{content:"";width:6px;height:3px;border:solid #21a121;border-width:0 0 2px 2px;transform:rotate(-45deg) translate(1px,-1px)}
+.chk input[type=radio]:checked:after{content:"";width:6px;height:6px;border-radius:50%;background:radial-gradient(#55d551,#098e09)}
+input[type=range]{appearance:none;width:100%;height:22px;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:4px;background:var(--field);border-top:1px solid #000;border-bottom:1px solid #4a4a4a}
+input[type=range]::-moz-range-track{height:4px;background:var(--field);border-top:1px solid #000;border-bottom:1px solid #4a4a4a}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:11px;height:19px;margin-top:-8px;background:linear-gradient(#6a6a6a,#383838);border:1px solid #0a0a0a;clip-path:polygon(0 0,100% 0,100% 70%,50% 100%,0 70%);box-shadow:inset 0 -3px #21a121}
+input[type=range]::-moz-range-thumb{width:11px;height:19px;border-radius:0;background:linear-gradient(#6a6a6a,#383838);border:1px solid #0a0a0a;clip-path:polygon(0 0,100% 0,100% 70%,50% 100%,0 70%);box-shadow:inset 0 -3px #21a121}
+input[type=range]:hover::-webkit-slider-thumb{box-shadow:inset 0 -3px #fac360}
+input[type=range]:disabled{opacity:.4}
+.btn{font:11px Tahoma,sans-serif;color:var(--fore);min-height:23px;padding:0 10px;border:1px solid #000;border-radius:3px;background:linear-gradient(#505050,#303030 86%,#262626);display:inline-flex;align-items:center;justify-content:center;gap:5px;cursor:default}
+.btn:hover:not(:disabled){box-shadow:inset 0 1px #fff0cf,inset 0 -2px #e59700,inset 1px 0 #f9b33c,inset -1px 0 #f9b33c}
+.btn:active:not(:disabled){background:linear-gradient(#1e1e1e,#2a2a2a 86%,#333)}
+.btn.def{box-shadow:inset 0 1px #6fa0ff,inset 0 -2px #2f5fc0,inset 1px 0 #4a7fe0,inset -1px 0 #4a7fe0;min-height:26px;width:100%}
+.btn:disabled{color:var(--dis);border-color:#3a3a3a}
+.color{width:48px;height:21px;padding:0 4px;position:relative}
+.color span{width:20px;height:11px;border:1px solid #888;display:inline-block}
+.color input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:default}
+.color:disabled span{background:var(--face)!important;border-color:#444}
+select,input[type=text]{font:11px Tahoma,sans-serif;height:21px;background:var(--field);color:var(--fore);border:1px solid var(--fedge);border-radius:0;padding:0 3px;outline:none}
+select{width:135px;appearance:none;padding-right:20px;background:var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='17'%3E%3Crect x='.5' y='.5' width='15' height='16' rx='2' fill='%23484848' stroke='%23707070'/%3E%3Cpath d='M5 7l3 3 3-3' stroke='%23e8e8e8' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 2px center}
+#chars{width:100%;font-family:"Lucida Console",Consolas,monospace}
+.styles{display:grid;grid-template-columns:repeat(5,1fr);background:var(--field);border:1px solid var(--fedge);padding:3px 2px}
+.st{text-align:center;cursor:default;padding:2px 0}
+.st div{width:30px;height:22px;margin:0 auto 3px;background:#000;border:1px solid gray;font:11px "Lucida Console",Consolas,monospace;display:flex;align-items:center;justify-content:center}
+.st span{font-size:10px;padding:0 2px}
+.st.on div{outline:2px solid var(--sel);outline-offset:-1px}
+.st.on span{background:var(--sel);color:#fff}
+.status{flex:none;height:22px;display:flex;gap:2px;padding:3px 3px 2px;background:var(--face);border-top:1px solid var(--edge);margin:0 4px 4px}
+.status div{border:1px solid #3c3c3c;padding:0 5px;display:flex;align-items:center;white-space:nowrap;overflow:hidden}
+.status .msg{flex:1;gap:10px}
+.status .prog{width:200px;height:13px;background:var(--field);border:1px solid #686868;padding:1px;display:none}
+.prog i{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,#2bd02f 0 6px,transparent 6px 8px)}
+.hide{display:none!important}
+@media (max-width:760px){.main{flex-direction:column;overflow:auto}.side{width:auto;border-left:0;border-top:1px solid var(--edge);overflow:visible}.left{min-height:60vh}}
+</style>
+</head>
+<body>
+<div id="win">
+ <div class="title">
+  <svg width="16" height="16" viewBox="0 0 16 16"><rect y="1" width="16" height="14" fill="black" stroke="white"/><path d="M3 5l3 3-3 3M8 11h4" stroke="#33ff33" stroke-width="1.6" fill="none"/></svg>
+  <b id="title">ASCII</b>
+  <div class="tbtn min"></div><div class="tbtn max"></div><div class="tbtn x"></div>
+ </div>
+ <div class="bar menu" id="menu">
+  <div><span><u>F</u>ile</span><div class="drop">
+   <div data-act="open">Open video...<i>Ctrl+O</i></div>
+   <div data-act="export" id="mExport">Export video...<i>Ctrl+E</i></div>
+   <hr><div data-act="repo">Download the Windows app</div>
+  </div></div>
+  <div><span><u>V</u>iew</span><div class="drop">
+   <div data-act="pause" id="mPause">Pause<i>Space</i></div>
+   <div data-act="reset">Reset settings</div>
+  </div></div>
+  <div><span><u>H</u>elp</span><div class="drop">
+   <div data-act="about">About ASCII</div>
+  </div></div>
+ </div>
+ <div class="bar tools">
+  <div class="tool" data-act="open"><svg width="20" height="20"><rect x="2" y="4" width="7" height="4" fill="#e8b423"/><rect x="2.5" y="6.5" width="15" height="10" fill="#f2c640" stroke="#b07d10"/></svg>Open video</div>
+  <div class="sep"></div>
+  <div class="tool" data-act="pause" id="tPause"><svg width="20" height="20" id="pauseIcon"><rect x="4" y="3" width="4" height="14" fill="#3aa82a" stroke="#16650c"/><rect x="11" y="3" width="4" height="14" fill="#3aa82a" stroke="#16650c"/></svg><span>Pause</span></div>
+  <div class="tool" data-act="reset"><svg width="20" height="20"><path d="M5 7a6 6 0 1 1 0 6" stroke="#4a8cff" stroke-width="2.6" fill="none"/><path d="M1 7l7-1-4 6z" fill="#4a8cff"/></svg>Reset settings</div>
+  <div class="sep"></div>
+  <div class="tool" data-act="export"><svg width="20" height="20"><rect x="2" y="3" width="16" height="14" fill="#3a3a3a"/><rect x="5" y="6" width="10" height="8" fill="#7fb8ff"/></svg><span id="tExport">Export video</span></div>
+ </div>
+ <div class="main">
+  <div class="left">
+   <fieldset class="pv"><legend>Preview</legend>
+    <div class="term" id="term">
+     <div class="ln t"><span id="cmd">C:\&gt; ascii<span id="cur">_</span></span></div>
+     <div class="screen"><canvas id="out"></canvas><div class="empty" id="empty">No video loaded.
+
+Drop a video here, or use File &gt; Open video.
+Nothing is uploaded: everything runs in your browser.</div></div>
+     <div class="ln b"><span id="stl">[ READY ]</span><span id="str"></span></div>
+    </div>
+    <div class="seekrow"><span id="tNow">0:00</span><input type="range" id="seek" min="0" max="1000" value="0" disabled><span id="tEnd">0:00</span></div>
+   </fieldset>
+  </div>
+  <div class="side">
+   <fieldset><legend>Detail</legend>
+    <div class="row"><span>Columns:</span><span id="colsV">240</span></div>
+    <input type="range" id="cols" min="60" max="320" value="240">
+    <div class="row muted"><span>Less detail</span><span>More detail</span></div>
+   </fieldset>
+   <fieldset><legend>Style</legend>
+    <div class="styles" id="styles">
+     <div class="st" data-i="0"><div style="color:#ff7a1a">@#</div><span>Vivid</span></div>
+     <div class="st" data-i="1"><div style="color:#b08a62">@#</div><span>Original</span></div>
+     <div class="st" data-i="2"><div style="color:#0f0">@#</div><span>Matrix</span></div>
+     <div class="st" data-i="3"><div style="color:#ddd">@#</div><span>B&amp;W</span></div>
+     <div class="st" data-i="4"><div id="customThumb" style="color:#00ffd0">@#</div><span>Custom</span></div>
+    </div>
+    <div class="row cust"><span>Dark ink:</span><button class="btn color" id="darkB"><span></span>...<input type="color" id="dark"></button></div>
+    <div class="row cust"><span>Bright ink:</span><button class="btn color" id="brightB"><span></span>...<input type="color" id="bright"></button></div>
+    <div class="row cust"><span>Characters:</span><select id="preset"><option>Classic</option><option>Binary 01</option><option>Blocks</option><option>Dense</option><option>My own</option></select></div>
+    <input type="text" id="chars" class="cust" spellcheck="false">
+    <label class="chk cust"><input type="checkbox" id="keep">Keep video colors</label>
+    <label class="chk"><input type="checkbox" id="glow">Glow behind letters</label>
+   </fieldset>
+   <fieldset><legend>Background</legend>
+    <label class="chk"><input type="radio" name="bg" value="0" id="bg0">Keep original</label>
+    <label class="chk"><input type="radio" name="bg" value="1" id="bg1">Remove (black)</label>
+    <div class="row"><label class="chk"><input type="radio" name="bg" value="2" id="bg2">Solid color</label><button class="btn color" id="bgB"><span></span>...<input type="color" id="bgc"></button></div>
+    <div class="row tol"><span>Sensitivity:</span><span id="tolV">60</span></div>
+    <input type="range" id="tol" class="tol" min="10" max="160" value="60">
+   </fieldset>
+   <fieldset><legend>Subject</legend>
+    <div class="row"><label class="chk"><input type="checkbox" id="paint">Paint subject</label><button class="btn color" id="paintB"><span></span>...<input type="color" id="paintc"></button></div>
+   </fieldset>
+   <fieldset><legend>Export</legend>
+    <div class="row"><span>Length:</span><select id="len"><option>Whole video</option></select></div>
+    <label class="chk"><input type="checkbox" id="audio">Include audio</label>
+    <button class="btn def" id="exportB"><svg width="16" height="16"><rect x="1" y="2" width="14" height="12" fill="#3a3a3a" stroke="#888"/><rect x="4" y="5" width="8" height="6" fill="#7fb8ff"/></svg><span>Export video...</span></button>
+   </fieldset>
+  </div>
+ </div>
+ <div class="status"><div class="msg"><span id="msg">Ready</span><div class="prog" id="prog"><i></i></div></div><div id="f1">No video</div><div id="f2" class="hide"></div><div id="f3" class="hide"></div></div>
+</div>
+<input type="file" id="file" accept="video/*" hidden>
+<video id="vid" playsinline muted hidden></video>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const CW=6,CH=11,DEF=" .:-=+*xoX#%@";
+const PRESETS=[DEF," 01"," \u2591\u2592\u2593\u2588"," .'`^\",:;Il!i><~+_-?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$"];
+const STYLE_NAMES=["vivid","original","matrix","bw","custom"];
+const DEFAULTS={cols:240,style:0,glow:true,bg:0,bgc:"#2a0050",tol:60,paint:false,paintc:"#ff1a1a",chars:DEF,dark:"#003b2f",bright:"#00ffd0",keep:false};
+let S={...DEFAULTS};
+const vid=$("vid"),out=$("out"),octx=out.getContext("2d");
+let loaded=false,name="",paused=false,limit=Infinity,exporting=null;
+
+// ---------- glyphs ----------
+const glyphCache={};
+function glyphs(chars){
+  if(glyphCache[chars])return glyphCache[chars];
+  const c=document.createElement("canvas");c.width=CW;c.height=CH;
+  const g=c.getContext("2d",{willReadFrequently:true});
+  g.font="10px Consolas,'Lucida Console','DejaVu Sans Mono',monospace";g.textBaseline="top";
+  const list=[];
+  for(const ch of chars){
+    g.fillStyle="#000";g.fillRect(0,0,CW,CH);g.fillStyle="#fff";g.fillText(ch,-0.5,0);
+    const d=g.getImageData(0,0,CW,CH).data,a=new Uint8Array(CW*CH);
+    for(let i=0;i<a.length;i++)a[i]=d[i*4+1];
+    list.push(a);
+  }
+  return glyphCache[chars]=list;
+}
+
+// ---------- renderer (same steps as the Windows app) ----------
+const sample=document.createElement("canvas"),sctx=sample.getContext("2d",{willReadFrequently:true});
+let key=null,img=null,buf=null;
+const hist=new Int32Array(256),level=new Float32Array(256),bright=new Float32Array(256),shade=new Float32Array(256);
+function colsFor(c,w,h){return w>=h?c:Math.max(20,Math.floor(c*.75)&~1)}
+function rowsFor(c,w,h){return Math.max(2,Math.round(c*h/w*CW/CH)&~1)}
+function hexRgb(h){const n=parseInt(h.slice(1),16);return[n>>16&255,n>>8&255,n&255]}
+function render(){
+  const fw=vid.videoWidth,fh=vid.videoHeight;if(!fw)return;
+  const cols=colsFor(S.cols,fw,fh),rows=rowsFor(cols,fw,fh),n=cols*rows;
+  if(sample.width!==cols||sample.height!==rows){sample.width=cols;sample.height=rows}
+  sctx.imageSmoothingEnabled=true;sctx.imageSmoothingQuality="high";
+  sctx.drawImage(vid,0,0,cols,rows);
+  const px=sctx.getImageData(0,0,cols,rows).data;
+  const W=cols*CW,H=rows*CH;
+  if(out.width!==W||out.height!==H||!img){out.width=W;out.height=H;img=octx.createImageData(W,H);buf=new Uint32Array(img.data.buffer)}
+  const val=new Uint8Array(n);
+  for(let k=0;k<n;k++){const r=px[k*4],g=px[k*4+1],b=px[k*4+2];val[k]=Math.max(r,g,b)}
+  const masking=S.bg!==0||S.paint;let subject=null;
+  if(masking){
+    if(!key){const rs=[],gs=[],bs=[];const add=k=>{rs.push(px[k*4]);gs.push(px[k*4+1]);bs.push(px[k*4+2])};
+      for(let x=0;x<cols;x++){add(x);add((rows-1)*cols+x)}for(let y=0;y<rows;y++){add(y*cols);add(y*cols+cols-1)}
+      const md=a=>a.sort((p,q)=>p-q)[a.length>>1];key=[md(rs),md(gs),md(bs)]}
+    const t2=S.tol*S.tol,raw=new Uint8Array(n);subject=new Uint8Array(n);
+    for(let k=0;k<n;k++){const dr=px[k*4]-key[0],dg=px[k*4+1]-key[1],db=px[k*4+2]-key[2];raw[k]=dr*dr+dg*dg+db*db>t2?1:0}
+    for(let y=1;y<rows-1;y++)for(let x=1;x<cols-1;x++){const k=y*cols+x;subject[k]=raw[k]&raw[k-1]&raw[k+1]&raw[k-cols]&raw[k+cols]}
+  }
+  hist.fill(0);let total=0;
+  for(let k=0;k<n;k++)if(!masking||subject[k]){hist[val[k]]++;total++}
+  if(total<20){hist.fill(0);for(let k=0;k<n;k++)hist[val[k]]++;total=n}
+  const top=masking?.92:.98;let lo=0,hi=255,acc=0;
+  for(let t=0;t<256;t++){acc+=hist[t];if(acc<total*.02)lo=t;if(acc<total*top)hi=t}
+  const span=Math.max(hi-lo,1);
+  for(let i=0;i<256;i++){const v=Math.min(1,Math.max(0,(i-lo)/span));level[i]=v;bright[i]=70+185*Math.pow(v,.8);shade[i]=.4+.6*Math.pow(v,.7)}
+  let chars=S.style===4&&S.chars?S.chars:DEF;if([...chars].length===1)chars=" "+chars;
+  const gl=glyphs(chars),last=gl.length-1;
+  const [bgR,bgG,bgB]=hexRgb(S.bgc),[tR,tG,tB]=hexRgb(S.paintc),[dR,dG,dB]=hexRgb(S.dark),[eR,eG,eB]=hexRgb(S.bright);
+  const vivid=S.style===0||(S.style===4&&S.keep);
+  const fill=(o,r,g,b)=>{const c=0xff000000|b<<16|g<<8|r;for(let y=0;y<CH;y++){const p=o+y*W;for(let x=0;x<CW;x++)buf[p+x]=c}};
+  for(let cy=0;cy<rows;cy++)for(let cx=0;cx<cols;cx++){
+    const k=cy*cols+cx,o=cy*CH*W+cx*CW,isBg=masking&&!subject[k];
+    if(isBg&&S.bg===1){fill(o,0,0,0);continue}
+    if(isBg&&S.bg===2){fill(o,bgR,bgG,bgB);continue}
+    const vi=val[k],v=level[vi],idx=Math.round(v*last);
+    let r=px[k*4],g=px[k*4+1],b=px[k*4+2];
+    if(S.paint&&!isBg){const sh=shade[vi],w=60*sh*sh*sh;r=tR*sh+w;g=tG*sh+w;b=tB*sh+w}
+    else if(S.style===4&&!S.keep){r=dR+(eR-dR)*v;g=dG+(eG-dG)*v;b=dB+(eB-dB)*v}
+    else if(vivid){const mx=Math.max(r,g,b),mn=Math.min(r,g,b),av=(mx+mn)/2;r=av+(r-av)*1.6;g=av+(g-av)*1.6;b=av+(b-av)*1.6;
+      const sc=bright[vi]/Math.max(1,r,g,b);r*=sc;g*=sc;b*=sc}
+    else if(S.style===2){r=0;g=70+185*v;b=30*v}
+    else if(S.style===3){r=g=b=70+185*v}
+    const fr=r<0?0:r>255?255:r|0,fg=g<0?0:g>255?255:g|0,fb=b<0?0:b>255?255:b|0;
+    const gw=S.glow?(256*.28*(.4+.6*v))|0:0,br=fr*gw>>8,bg=fg*gw>>8,bb=fb*gw>>8;
+    const m=gl[idx];let gi=0;
+    for(let y=0;y<CH;y++){const p=o+y*W;for(let x=0;x<CW;x++){const a=m[gi++];
+      buf[p+x]=0xff000000|(bb+((fb-bb)*a>>8))<<16|(bg+((fg-bg)*a>>8))<<8|(br+((fr-br)*a>>8))}}
+  }
+  octx.putImageData(img,0,0);
+}
+
+// ---------- playback ----------
+function loop(){
+  if(loaded){
+    if(!exporting&&vid.currentTime>=Math.min(limit,vid.duration||Infinity)-0.03&&!vid.paused){vid.currentTime=0}
+    render();tick();
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+function fmt(s){s=Math.max(0,s|0);return s>=3600?`${s/3600|0}:${String((s/60|0)%60).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`:`${s/60|0}:${String(s%60).padStart(2,"0")}`}
+let seeking=false;
+function tick(){
+  const d=vid.duration||0,t=vid.currentTime;
+  if(!seeking&&d)$("seek").value=Math.round(t/d*1000);
+  $("tNow").textContent=fmt(seeking?$("seek").value/1000*d:t);
+  const cols=colsFor(S.cols,vid.videoWidth,vid.videoHeight);
+  $("stl").textContent=(exporting?"[ EXPORTING ]":paused?"[ PAUSED ]":"[ PLAYING ]")+" "+fmt(t)+" / "+(d?fmt(d):"--:--");
+  $("str").textContent=cols+"x"+rowsFor(cols,vid.videoWidth,vid.videoHeight);
+}
+const seekEl=$("seek");
+seekEl.addEventListener("input",()=>{seeking=true});
+seekEl.addEventListener("change",()=>{seeking=false;if(vid.duration)vid.currentTime=seekEl.value/1000*vid.duration});
+
+function setPaused(p){
+  if(!loaded||exporting)return;paused=p;
+  if(p)vid.pause();else vid.play();
+  $("tPause").querySelector("span").textContent=p?"Play":"Pause";
+  $("mPause").firstChild.textContent=p?"Play":"Pause";
+  $("pauseIcon").innerHTML=p?'<path d="M5 3l11 7-11 7z" fill="#3aa82a" stroke="#16650c"/>':'<rect x="4" y="3" width="4" height="14" fill="#3aa82a" stroke="#16650c"/><rect x="11" y="3" width="4" height="14" fill="#3aa82a" stroke="#16650c"/>';
+}
+
+function load(file){
+  if(!file)return;if(exporting){status("Wait for the export to finish.");return}
+  status("Opening "+file.name+"...");
+  if(vid.src)URL.revokeObjectURL(vid.src);
+  vid.src=URL.createObjectURL(file);vid.loop=false;
+  vid.onloadedmetadata=()=>{
+    loaded=true;name=file.name;key=null;applyDefaults();
+    $("out").style.display="block";$("empty").style.display="none";
+    $("title").textContent="ASCII - "+name;document.title="ASCII - "+name;
+    const d=vid.duration;$("seek").disabled=!isFinite(d);$("tEnd").textContent=isFinite(d)?fmt(d):"--:--";
+    fillLengths(d);
+    $("f1").textContent=vid.videoWidth+"x"+vid.videoHeight;
+    $("f2").textContent=isFinite(d)?d.toFixed(1)+" s":"unknown length";$("f2").classList.remove("hide");
+    paused=false;setPaused(false);status("Ready");
+  };
+  vid.onerror=()=>{status("Ready");alert("This video can't be opened in this browser.")};
+}
+function fillLengths(d){
+  const sel=$("len");sel.innerHTML="";
+  for(const s of [10,30,60,120,300,600])if(!isFinite(d)||s<d)sel.add(new Option(s<60?s+" seconds":s/60+(s===60?" minute":" minutes"),s));
+  const m=d/60|0,sec=Math.round(d%60);
+  sel.add(new Option(isFinite(d)?"Whole video ("+(m?m+" min ":"")+sec+" s)":"Whole video",0));
+  sel.value=[...sel.options].some(o=>o.value==="30")?"30":"0";setLimit();
+}
+function setLimit(){const v=+$("len").value;limit=v?v:Infinity}
+$("len").onchange=setLimit;
+
+// ---------- settings ----------
+function applyDefaults(){
+  S={...DEFAULTS};
+  $("cols").value=S.cols;$("glow").checked=S.glow;$("bg"+S.bg).checked=true;$("bgc").value=S.bgc;$("tol").value=S.tol;
+  $("paint").checked=S.paint;$("paintc").value=S.paintc;$("chars").value=S.chars;$("preset").value="Classic";
+  $("dark").value=S.dark;$("bright").value=S.bright;$("keep").checked=S.keep;$("audio").checked=true;
+  syncUi();
+}
+function read(){
+  S.cols=+$("cols").value;S.glow=$("glow").checked;S.bg=+document.querySelector("input[name=bg]:checked").value;
+  S.bgc=$("bgc").value;S.tol=+$("tol").value;S.paint=$("paint").checked;S.paintc=$("paintc").value;
+  S.chars=$("chars").value;S.dark=$("dark").value;S.bright=$("bright").value;S.keep=$("keep").checked;
+  syncUi();
+}
+function syncUi(){
+  $("colsV").textContent=S.cols;$("tolV").textContent=S.tol;
+  document.querySelectorAll(".st").forEach(e=>e.classList.toggle("on",+e.dataset.i===S.style));
+  document.querySelectorAll(".cust").forEach(e=>e.classList.toggle("hide",S.style!==4));
+  document.querySelectorAll(".tol").forEach(e=>e.classList.toggle("hide",!(S.bg!==0||S.paint)));
+  for(const [b,i] of [["bgB","bgc"],["paintB","paintc"],["darkB","dark"],["brightB","bright"]])$(b).querySelector("span").style.background=$(i).value;
+  $("bgB").disabled=S.bg!==2;$("paintB").disabled=!S.paint;$("darkB").disabled=$("brightB").disabled=S.keep;
+  $("customThumb").style.color=S.keep?"#ff7a1a":S.bright;
+  let c="ascii";
+  if(loaded){c=`ascii "${name}" --cols ${S.cols} --style ${STYLE_NAMES[S.style]}`;
+    if(S.bg===1)c+=" --bg remove";if(S.bg===2)c+=" --bg "+S.bgc;if(S.paint)c+=" --paint "+S.paintc;if(!S.glow)c+=" --no-glow"}
+  $("cmd").firstChild.textContent="C:\\> "+c;
+  if(paused&&loaded)render();
+}
+for(const id of ["cols","glow","bg0","bg1","bg2","tol","paint","keep"])$(id).addEventListener("input",read);
+for(const id of ["bgc","paintc","dark","bright"])$(id).addEventListener("input",read);   // live while picking
+$("styles").onclick=e=>{const st=e.target.closest(".st");if(st){S.style=+st.dataset.i;syncUi()}};
+$("preset").onchange=()=>{const i=$("preset").selectedIndex;if(i<PRESETS.length){$("chars").value=PRESETS[i];read()}};
+$("chars").addEventListener("input",()=>{const i=PRESETS.indexOf($("chars").value);$("preset").selectedIndex=i>=0?i:4;read()});
+
+// ---------- export (records the ASCII canvas in real time) ----------
+let audioCtx=null,audioDest=null;
+function pickType(){
+  for(const t of ["video/mp4;codecs=avc1.640028,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm"])
+    if(window.MediaRecorder&&MediaRecorder.isTypeSupported(t))return t;
+  return "";
+}
+function startExport(){
+  if(exporting){exporting.cancel=true;exporting.rec.stop();return}
+  if(!loaded){status("Open a video first.");return}
+  const type=pickType();if(!type){alert("This browser can't record video. Try Chrome, Edge or Firefox.");return}
+  const stream=out.captureStream(30);
+  if($("audio").checked){
+    try{
+      if(!audioCtx){audioCtx=new AudioContext();const src=audioCtx.createMediaElementSource(vid);audioDest=audioCtx.createMediaStreamDestination();src.connect(audioDest);vid.muted=false}
+      audioCtx.resume();audioDest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+    }catch(e){}
+  }
+  const chunks=[],rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:12e6});
+  const end=Math.min(limit,vid.duration||limit);
+  exporting={rec,cancel:false,end};
+  rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  rec.onstop=()=>{
+    const ex=exporting;exporting=null;setExporting(false);vid.ontimeupdate=null;
+    if(ex.cancel){status("Export cancelled.");return}
+    const ext=type.startsWith("video/mp4")?"mp4":"webm";
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(chunks,{type}));
+    a.download=name.replace(/\.[^.]+$/,"")+"_ascii."+ext;document.body.appendChild(a);a.click();a.remove();
+    status("Saved "+a.download+" ("+out.width+"x"+out.height+")");
+  };
+  setExporting(true);
+  vid.currentTime=0;paused=false;
+  vid.onseeked=()=>{vid.onseeked=null;rec.start(250);vid.play()};
+  vid.ontimeupdate=()=>{
+    const t=vid.currentTime;
+    $("msg").textContent="Exporting... "+t.toFixed(1)+" / "+end.toFixed(1)+" s";
+    $("prog").firstChild.style.width=Math.min(100,t/end*100)+"%";
+    if(t>=end||vid.ended){vid.ontimeupdate=null;rec.stop()}
+  };
+  vid.onended=()=>{if(exporting&&rec.state==="recording")rec.stop()};
+}
+function setExporting(on){
+  $("exportB").querySelector("span").textContent=on?"Cancel export":"Export video...";
+  $("tExport").textContent=on?"Cancel export":"Export video";
+  $("mExport").firstChild.textContent=on?"Cancel export":"Export video...";
+  $("prog").style.display=on?"block":"none";$("prog").firstChild.style.width="0";
+  if(on)$("msg").textContent="Exporting... (runs in real time)";
+}
+function status(t){$("msg").textContent=t}
+
+// ---------- actions, menus, drag and drop ----------
+const acts={
+  open:()=>$("file").click(),export:startExport,pause:()=>setPaused(!paused),
+  reset:()=>{applyDefaults();key=null},
+  repo:()=>window.open("https://github.com/ferrnd/ascii-video-studio/releases/latest","_blank"),
+  about:()=>alert("ASCII (web)\n\nTurns videos into colored ASCII art right in your browser. Nothing is uploaded.\n\nWindows and Linux app: https://github.com/ferrnd/ascii-video-studio")
+};
+document.addEventListener("click",e=>{
+  const m=e.target.closest("#menu>div");
+  document.querySelectorAll("#menu>div").forEach(d=>{if(d!==m)d.classList.remove("open")});
+  if(m&&e.target.closest("span")&&!e.target.closest(".drop"))m.classList.toggle("open");
+  const a=e.target.closest("[data-act]");if(a){document.querySelectorAll("#menu>div").forEach(d=>d.classList.remove("open"));acts[a.dataset.act]()}
+});
+$("exportB").onclick=startExport;
+$("term").onclick=()=>{if(loaded)setPaused(!paused);else $("file").click()};
+$("file").onchange=e=>load(e.target.files[0]);
+addEventListener("dragover",e=>e.preventDefault());
+addEventListener("drop",e=>{e.preventDefault();load(e.dataTransfer.files[0])});
+addEventListener("keydown",e=>{
+  if(e.target.id==="chars")return;
+  if(e.code==="Space"){e.preventDefault();setPaused(!paused)}
+  if(e.ctrlKey&&e.key==="o"){e.preventDefault();acts.open()}
+  if(e.ctrlKey&&e.key==="e"){e.preventDefault();startExport()}
+});
+setInterval(()=>{const c=$("cur");c.style.visibility=c.style.visibility==="hidden"?"visible":"hidden"},530);
+applyDefaults();
+</script>
+</body>
+</html>
