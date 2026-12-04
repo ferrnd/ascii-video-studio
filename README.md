@@ -1,6 +1,6 @@
 # ASCII
 
-**ASCII** is a tiny app that turns videos and images into colored ASCII art and exports the result as MP4 or PNG. It is one **~120 KB** `.exe` with no installer. The same file runs on Windows 7, 8, 10 and 11, and on Linux.
+**ASCII** is a tiny app that turns videos, GIFs and images into colored ASCII art and exports the result as MP4, GIF or PNG. It is one **~130 KB** `.exe` with no installer. The same file runs on Windows 7, 8, 10 and 11, and on Linux.
 
 ![The app playing a video as ASCII](docs/app.jpg)
 
@@ -10,8 +10,8 @@
 
 ## What it does
 
-- Open a video or an image (PNG, JPEG, BMP, GIF, TIFF), or drag one onto the window, and it shows as colored ASCII.
-- Images export as PNG.
+- Open a video, an animated GIF or an image (PNG, JPEG, BMP, TIFF), or drag one onto the window, and it shows as colored ASCII. GIFs play like videos.
+- Images export as PNG. Videos and GIFs can also export as an animated GIF (videos at up to 15 fps).
 - **Columns**: how many characters wide the picture is (60–320).
 - **Style**: vivid color, original color, Matrix green, black & white, or **Custom** (a two-color ink); every style can use your own characters, with an optional glow behind the letters.
 - **Seek bar**: jump anywhere in the video.
@@ -20,13 +20,13 @@
 - **Recolor subject**: paint the subject any color while keeping its light and shadow.
 - **Duration**: 10 s, 30 s, 1 min, 2 min, 5 min, 10 min, or the whole video.
 - **Include audio**: choose whether the exported MP4 keeps the original sound.
-- **Export MP4**: H.264 video, AAC audio.
+- **Format**: MP4 (H.264 video, AAC audio) or GIF animation.
 
 Every new video starts from the default settings. Click the picture or press Space to pause.
 
 ## Try it online
 
-**[ascii-video-studio-seven.vercel.app](https://ascii-video-studio-seven.vercel.app)** is the same app in the browser. Videos never leave your computer. The web version exports in real time (MP4 in Chrome and Edge, WebM elsewhere).
+**[ascii-video-studio-seven.vercel.app](https://ascii-video-studio-seven.vercel.app)** is the same app in the browser. Videos never leave your computer. The web version records video in real time (MP4 in Chrome and Edge, WebM elsewhere) and also exports GIFs.
 
 ## Download
 
@@ -69,6 +69,7 @@ The build writes `dist\ASCII.exe`.
 | `src/VideoIO.cs` | Video reading and MP4 writing (Media Foundation) |
 | `src/Export.cs` | MP4 export (Media Foundation) |
 | `src/FFmpeg.cs` | Video reading and MP4 export through ffmpeg |
+| `src/Gif.cs` | Animated GIF playback and GIF export |
 | `src/MediaFoundation.cs` | Media Foundation interop |
 | `web/index.html` | The web version, in one file |
 | `tools/make_icon.py` | Draws the app icon |
