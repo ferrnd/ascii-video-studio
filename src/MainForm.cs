@@ -103,8 +103,10 @@ namespace AsciiVideoStudio
 
         void PickColor(Button b)
         {
-            using (var dlg = new ColorDialog { Color = b.BackColor, FullOpen = true })
-                if (dlg.ShowDialog(this) == DialogResult.OK) { b.BackColor = dlg.Color; ReadSettings(); }
+            // the color applies live while dragging; the picker closes on a click elsewhere
+            var picker = new ColorPicker(b.BackColor);
+            picker.ColorChanged += c => { b.BackColor = c; ReadSettings(); };
+            picker.ShowBelow(b, this);
         }
 
         // every new video starts from these settings
